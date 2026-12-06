@@ -190,13 +190,17 @@ tr.click:hover td{background:#FBFAF7}
     </div>
     <p class="hint" id="hint"></p>
     <div class="tools">
+      <button class="btn small" id="add" aria-pressed="false">+ Lägg till</button>
       <button class="btn small" id="del" disabled>Ta bort</button>
-      <button class="btn small" id="rings">Dölj ringar</button>
-      <button class="btn small" id="redo">Analysera om</button>
+      <button class="btn small" id="undo" disabled>Ångra</button>
     </div>
     <div class="shots" id="shots"></div>
     <details>
       <summary>Ringarna stämmer inte? Justera tavlan</summary>
+      <div class="row" style="margin-top:6px">
+        <button class="btn small" id="rings">Dölj ringar</button>
+        <button class="btn small" id="redo">Analysera om</button>
+      </div>
       <div class="nudge">
         <button data-n="u">Upp</button><button data-n="big">Större</button><button data-n="small">Mindre</button>
         <button data-n="l">Vänster</button><button data-n="d">Ner</button><button data-n="r">Höger</button>
@@ -642,6 +646,7 @@ tr.click:hover td{background:#FBFAF7}
 
   // ---------- Tillstånd ----------
   let lag = 1, del = 0, editing = null;
+  let addMode = false, undoStack = [];
   let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
   let detCal = null, recCal = null;
   const series = () => pass.lag[lag];
@@ -701,7 +706,7 @@ tr.click:hover td{background:#FBFAF7}
   };
   $('kaliber').onchange = () => { renderScore(); draw(); };
 
-  function closeResult(){ recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; $('result').classList.add('hidden'); }
+  function closeResult(){ undoStack = []; if ($('undo')) $('undo').disabled = true; if ($('add')) setAdd(false); recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; $('result').classList.add('hidden'); }
   $('cancel').onclick = () => { closeResult(); renderSerie(); };
 
   // Tidigare delseriers hål i en 15-skottsserie (lagas inte mellan delarna), i mm från mitten
@@ -732,7 +737,7 @@ tr.click:hover td{background:#FBFAF7}
     $('spin').style.display = 'flex';
     setTimeout(() => {
       const data = img.getContext('2d').getImageData(0, 0, img.width, img.height);
-      recCal = null;
+      recCal = null; undoStack = []; $('undo').disabled = true; setAdd(false);
       const r = S.analyze(data, { caliber: autoCal() ? 9.0 : cal(), maxDim: 2000, maxRadiusMm: 262 });
       if (r.ok && autoCal()) detCal = guessCal(r.nRound >= 2 ? r.holeDiamMm : 0) || detCal || 5.6;
       $('spin').style.display = 'none';
@@ -852,7 +857,7 @@ tr.click:hover td{background:#FBFAF7}
     if (!msgs.length) msgs.push(['ok', 'Allt ser rimligt ut.']);
     $('msg').innerHTML = '';
     msgs.forEach(([cls, t]) => { const x = document.createElement('div'); x.className = cls; x.textContent = t; $('msg').appendChild(x); });
-    $('hint').textContent = 'Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den. Den streckade linjen visar träffbilden.' + (prev.length ? ' Grå ringar är hål från tidigare delar och räknas inte.' : '');
+    $('hint').textContent = 'Tryck på en träff för att markera den. Dra en markerad träff för att flytta den. Saknas ett skott: tryck på + Lägg till och sedan på hålet. Den streckade linjen visar träffbilden.' + (prev.length ? ' Grå ringar är hål från tidigare delar och räknas inte.' : '');
     $('shots').innerHTML = '';
     const order = isC30() ? (x => x.hit ? 1 : 0) : (x => x.score + (x.isX ? .5 : 0));
     c.sc.slice().sort((a, b2) => order(b2) - order(a)).forEach(x => { const sp = document.createElement('span'); sp.className = 'shot' + (x.unsure ? ' u' : ''); sp.textContent = shotLabelC(x, isC30()); $('shots').appendChild(sp); });
@@ -861,22 +866,32 @@ tr.click:hover td{background:#FBFAF7}
 
   // ---------- Peka, lägg till, flytta ----------
   function toImg(e){ const r = $('cv').getBoundingClientRect(); return { x: view.x0 + (e.clientX - r.left) / r.width * view.size, y: view.y0 + (e.clientY - r.top) / r.height * view.size, scale: view.size / r.width }; }
+  // Rättning: ett tryck markerar bara. Nya träffar läggs till först efter "+ Lägg till",
+  // och en träff flyttas bara om den redan är markerad när man drar.
+  function snapshot(){ undoStack.push(JSON.stringify(hits)); if (undoStack.length > 30) undoStack.shift(); $('undo').disabled = false; }
+  function setAdd(on){ addMode = on; $('add').setAttribute('aria-pressed', on); $('add').classList.toggle('dark', on); $('add').textContent = on ? 'Tryck på tavlan…' : '+ Lägg till'; $('cv').style.cursor = on ? 'crosshair' : 'default'; }
   $('cv').addEventListener('pointerdown', e => {
     if (!view) return;
-    const p = toImg(e), hitR = Math.max(cal() / 2 * disc.r / 100, 14 * p.scale);
+    const p = toImg(e), hitR = Math.max(cal() / 2 * disc.r / 100, 18 * p.scale);
+    if (addMode) {
+      snapshot(); hits.push({ x: p.x, y: p.y, manual: true }); sel = hits.length - 1; setAdd(false);
+      draw(); renderScore(); return;
+    }
     let best = -1, bd = Infinity;
     hits.forEach((h, i) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < hitR * 1.6 && d < bd) { bd = d; best = i; } });
-    if (best >= 0) { sel = best; drag = { i: best, sx: e.clientX, sy: e.clientY, moved: false }; $('cv').setPointerCapture(e.pointerId); }
-    else { hits.push({ x: p.x, y: p.y, manual: true }); sel = hits.length - 1; }
+    if (best >= 0 && best === sel) { drag = { i: best, sx: e.clientX, sy: e.clientY, moved: false, snap: false }; $('cv').setPointerCapture(e.pointerId); }
+    else sel = best;
     draw(); renderScore();
   });
   $('cv').addEventListener('pointermove', e => {
     if (!drag) return;
-    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
-    if (drag.moved) { const p = toImg(e); hits[drag.i].x = p.x; hits[drag.i].y = p.y; hits[drag.i].merged = 0; draw(); renderScore(); }
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+    if (drag.moved) { if (!drag.snap) { snapshot(); drag.snap = true; } const p = toImg(e); hits[drag.i].x = p.x; hits[drag.i].y = p.y; hits[drag.i].merged = 0; draw(); renderScore(); }
   });
   $('cv').addEventListener('pointerup', () => { drag = null; });
-  $('del').onclick = () => { if (sel >= 0) { hits.splice(sel, 1); sel = -1; draw(); renderScore(); } };
+  $('del').onclick = () => { if (sel >= 0) { snapshot(); hits.splice(sel, 1); sel = -1; draw(); renderScore(); } };
+  $('add').onclick = () => setAdd(!addMode);
+  $('undo').onclick = () => { if (!undoStack.length) return; hits = JSON.parse(undoStack.pop()); sel = -1; $('undo').disabled = !undoStack.length; draw(); renderScore(); };
   $('rings').onclick = () => { showRings = !showRings; $('rings').textContent = showRings ? 'Dölj ringar' : 'Visa ringar'; draw(); };
   $('redo').onclick = () => { if (img) analyze(); };
   document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
