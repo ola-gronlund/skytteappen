@@ -117,7 +117,7 @@ tr.click:hover td{background:#FBFAF7}
 .serie .warn{margin-top:12px}
 .btn:disabled{opacity:.45}
 #camView{position:fixed;inset:0;background:#000;z-index:20}
-#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .camtop{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 12px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cambtn{width:44px;height:44px;border-radius:22px;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:18px}
@@ -1278,6 +1278,7 @@ tr.click:hover td{background:#FBFAF7}
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
       const v = $('vid'); v.srcObject = stream; await v.play();
       $('camRes').textContent = v.videoWidth + ' × ' + v.videoHeight;
+      if (Math.min(v.videoWidth / 550, v.videoHeight / 530) * 0.98 < 2) camMsg('Videon har låg upplösning här. Fungerar det dåligt, använd Fotografera i stället.');
       timer = setInterval(tick, 300);
     } catch(e) {
       camMsg('Kameran gick inte att starta. Tillåt kameran för sidan, eller använd Fotografera.');
@@ -1293,11 +1294,23 @@ tr.click:hover td{background:#FBFAF7}
     const g = $('guide'), rect = $('vid').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     g.width = rect.width * dpr; g.height = rect.height * dpr;
     const ctx = g.getContext('2d'); ctx.clearRect(0, 0, g.width, g.height);
-    // videon visas med object-fit: cover
-    const s = Math.max(g.width / vw, g.height / vh), ox = (g.width - vw * s) / 2, oy = (g.height - vh * s) / 2;
+    // videon visas med object-fit: contain, så att man ser exakt det som fotograferas
+    const s = Math.min(g.width / vw, g.height / vh), ox = (g.width - vw * s) / 2, oy = (g.height - vh * s) / 2;
     ctx.lineWidth = 4 * dpr; ctx.setLineDash(good ? [] : [12 * dpr, 8 * dpr]);
-    if (q) { ctx.strokeStyle = good ? '#34C759' : '#F2A33A'; ctx.beginPath(); ctx.arc(ox + q.cx * s, oy + q.cy * s, q.r * s, 0, Math.PI * 2); ctx.stroke(); }
-    else { ctx.strokeStyle = 'rgba(255,255,255,.7)'; const R = Math.min(g.width, g.height) * 0.38; ctx.beginPath(); ctx.arc(g.width / 2, g.height / 2, R, 0, Math.PI * 2); ctx.stroke(); }
+    const col = good ? '#34C759' : '#F2A33A';
+    if (q) {
+      const cx = ox + q.cx * s, cy = oy + q.cy * s, px = q.r / 100 * s;
+      // Den svarta ytan och hela tavlan (55 × 53 cm), beräknad från den svarta ytan
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, cy, q.r * s, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(cx, cy, 250 * px, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeRect(cx - 275 * px, cy - 265 * px, 550 * px, 530 * px);
+    } else {
+      // Ingen tavla hittad: visa var tavlan ska ligga
+      ctx.strokeStyle = 'rgba(255,255,255,.75)';
+      const W = Math.min(vw * 0.94, vh * 0.94 * 550 / 530) * s, H = W * 530 / 550;
+      ctx.strokeRect(ox + vw * s / 2 - W / 2, oy + vh * s / 2 - H / 2, W, H);
+      ctx.beginPath(); ctx.arc(ox + vw * s / 2, oy + vh * s / 2, W * 100 / 550, 0, Math.PI * 2); ctx.stroke();
+    }
   }
   function tick(){
     const v = $('vid'); if (!v.videoWidth || capturing) return;
@@ -1307,14 +1320,20 @@ tr.click:hover td{background:#FBFAF7}
     const q0 = S.quickDisc(sx.getImageData(0, 0, small.width, small.height), 360);
     const q = q0 && q0.support > 0.35 ? { cx: q0.cx / sc, cy: q0.cy / sc, r: q0.r / sc, sharp: q0.sharp } : null;
     if (!q) { history = []; drawGuide(null, vw, vh, false); camMsg('Rikta mot tavlan så att hela den svarta ytan syns.'); return; }
-    // Upplösning: den svarta ytan (200 mm) bör vara minst ca 600 px bred i full video för att hålen ska synas
-    const diam = 2 * q.r, minDim = Math.min(vw, vh);
-    const inside = q.cx - q.r > -0.05 * vw && q.cx + q.r < 1.05 * vw && q.cy - q.r > -0.05 * vh && q.cy + q.r < 1.05 * vh;
+    // Hela tavlan (55 × 53 cm) ska synas, så att skott i ringarna 6–1 kommer med.
+    // Den svarta ytan är 200 mm, så hela tavlan är 2,75 × dess bredd och 2,65 × dess höjd.
+    const pxmm = q.r / 100;
+    const maxPx = Math.min(vw * 0.98 / 550, vh * 0.98 / 530);   // största skala där hela tavlan får plats
+    const tooFar = pxmm < maxPx * 0.75, tooClose = pxmm > maxPx * 1.04;
+    const inside = q.cx - 275 * pxmm > -0.02 * vw && q.cx + 275 * pxmm < 1.02 * vw && q.cy - 265 * pxmm > -0.02 * vh && q.cy + 265 * pxmm < 1.02 * vh;
+    // Upplösning: under ca 2 px/mm blir .22-hålen för små för att analysen ska vara säker
+    $('camRes').textContent = vw + ' × ' + vh + (maxPx < 2 ? ' · låg upplösning' : '');
     history.push(q); if (history.length > 4) history.shift();
     const steady = history.length >= 3 && history.every(h => Math.hypot(h.cx - q.cx, h.cy - q.cy) < q.r * 0.04 && Math.abs(h.r - q.r) < q.r * 0.04);
     let msg, good = false;
-    if (diam < minDim * 0.45 || diam < 600) msg = 'Gå närmare. Den svarta ytan ska fylla ungefär halva bilden.';
-    else if (!inside) msg = 'Flytta mobilen så att hela den svarta ytan syns.';
+    if (tooClose) msg = 'Backa lite, så att hela tavlan syns i ramen.';
+    else if (tooFar) msg = 'Gå närmare, så att tavlan fyller bilden.';
+    else if (!inside) msg = 'Flytta mobilen så att hela tavlan syns.';
     else if (!steady) msg = 'Håll still…';
     else { good = true; msg = 'Bra! Tar bild…'; }
     drawGuide(q, vw, vh, good); camMsg(msg, good);

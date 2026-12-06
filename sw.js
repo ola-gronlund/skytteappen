@@ -1,7 +1,7 @@
 // Skytteappen – service worker som gör att appen startar även utan nät.
 // Appens egna filer: nätet först (så att uppdateringar kommer fram), annars sparad kopia.
 // Typsnitt från Google Fonts: sparad kopia först.
-const CACHE = 'skytteappen-v2';
+const CACHE = 'skytteappen-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
