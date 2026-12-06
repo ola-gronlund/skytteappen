@@ -69,67 +69,116 @@ tr.click:hover td{background:#FBFAF7}
 .tally div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
 .edit{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer}
 .linkbtn{background:none;border:none;color:var(--bad);font:600 13px Inter,sans-serif;padding:8px 0;cursor:pointer}
+.seg button small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.seg button{height:auto;min-height:44px;padding:6px 4px;line-height:1.25}
+.serie{background:var(--ink);color:#fff;border-color:var(--ink)}
+.serie .f{color:#C9CDD6}
+.serie select{background:#23262F;color:#fff;border-color:#3A3E4A}
+.serie .btn:not(.primary):not(.dark){background:transparent;color:#fff;border-color:#3A3E4A}
+.serie .btn.dark{background:#fff;color:var(--ink);border-color:#fff}
+.serie .seg{background:#23262F}.serie .seg button{color:#C9CDD6}.serie .seg button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.06em;color:#C9CDD6}
+.stitle{font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:700;margin-top:2px}
+.prog{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:12px}
+.prog span{height:8px;border-radius:4px;background:#3A3E4A}.prog span.on{background:var(--accent)}
+.ptext{font-size:13px;color:#C9CDD6;margin-top:6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:8px 0 6px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:16px;height:12px;border-radius:3px;display:inline-block}
+.lane{display:block;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--line);padding:10px 0;font:inherit;color:inherit;cursor:pointer}
+.ltop{display:flex;align-items:center;gap:12px}
+.badge{flex:none;width:38px;height:38px;border-radius:10px;background:#EDEBE4;display:flex;align-items:center;justify-content:center;font:700 17px 'Space Grotesk',sans-serif}
+.lmid{flex:1;min-width:0}
+.lname{font-weight:600;font-size:15px}.lname.none{font-weight:400;color:var(--muted)}
+.lsub{display:block;font-size:12px;color:var(--muted)}
+.ltot{font:700 22px 'Space Grotesk',sans-serif}
+.gtag{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:6px;background:#F2C14E;color:#3D2900;font-size:11px;font-weight:700;vertical-align:2px}
+.cells{display:grid;gap:3px;margin-top:8px}
+.cell{height:24px;border-radius:6px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap}
+.cell.c{background:#E3ECFB;color:#1E4FA8}.cell.g{background:#F2C14E;color:#3D2900;font-weight:700}
+.chip.gold{background:#F2C14E;border-color:#F2C14E;color:#3D2900;font-weight:700}
+.txt{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:500 16px Inter,sans-serif;padding:0 12px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;font-size:12px;color:var(--muted)}
+.stats strong{font:700 22px 'Space Grotesk',sans-serif;color:var(--ink)}
+.srow{display:grid;grid-template-columns:34px minmax(0,1fr) auto 62px;gap:8px;align-items:center;width:100%;padding:12px 0;background:none;border:none;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.srow:first-child{border-top:none}
+.srow.g .sval{color:#7A4E00}
+.snr{font:700 16px 'Space Grotesk',sans-serif}.smid{font-size:14px}.sval{font:700 17px 'Space Grotesk',sans-serif;text-align:right}.sgrp{font-size:13px;color:var(--muted);text-align:right}
+.grp{font-size:13px;line-height:1.5;color:#4A4E5A;margin:10px 0 0}
 </style>
 </head>
 <body>
 <body>
 <main>
-  <h1>Skanna tavla</h1>
-  <p class="sub" id="subline">Precision, 5 skott · poäng per skott</p>
+  <p class="sub" id="passLine" style="margin:0">Träningspass</p>
+  <h1 style="margin-top:0">Skanna tavla</h1>
 
-  <div>
-    <label class="f" for="typ">Serie</label>
-    <select id="typ">
-      <option value="p5">Precision, 5 skott</option>
-      <option value="c30">Snabbserie C30, 6 skott</option>
-      <option value="p15">15-skottsserie (3 × 5 skott)</option>
-    </select>
+  <div class="seg" role="group" aria-label="Skjutlag" style="margin-top:6px">
+    <button id="lag1" aria-pressed="true">Skjutlag 1<small id="lag1s"></small></button>
+    <button id="lag2" aria-pressed="false">Skjutlag 2<small id="lag2s"></small></button>
   </div>
 
-  <div class="seg hidden" role="group" aria-label="Delserie" id="delserie" style="margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))">
-    <button data-s="0" aria-pressed="true">Serie 1</button>
-    <button data-s="1" aria-pressed="false">Serie 2</button>
-    <button data-s="2" aria-pressed="false">Serie 3</button>
-  </div>
+  <section class="card serie" id="serieCard">
+    <div class="eyebrow">PÅGÅENDE SERIE</div>
+    <div id="serieTitle" class="stitle">Ingen serie startad</div>
+    <div class="prog" id="prog" aria-hidden="true"></div>
+    <div id="progText" class="ptext"></div>
 
-  <div class="seg" role="group" aria-label="Skjutlag" style="margin-top:10px">
-    <button id="lag1" aria-pressed="true">Skjutlag 1</button>
-    <button id="lag2" aria-pressed="false">Skjutlag 2</button>
-  </div>
-
-  <div class="row">
-    <div>
-      <label class="f" for="bana">Bana</label>
-      <select id="bana"></select>
+    <div class="seg hidden" role="group" aria-label="Delserie" id="delserie" style="margin-top:12px;grid-template-columns:repeat(3,minmax(0,1fr))">
+      <button data-s="0" aria-pressed="true">Del 1</button>
+      <button data-s="1" aria-pressed="false">Del 2</button>
+      <button data-s="2" aria-pressed="false">Del 3</button>
     </div>
-    <div>
-      <label class="f" for="kaliber">Kaliber</label>
-      <select id="kaliber">
-        <option value="auto">Automatisk</option>
-        <option value="5.6">.22</option>
-        <option value="7.8">.32</option>
-        <option value="9.0">9 mm</option>
-        <option value="9.1">.38 / .357</option>
-        <option value="10.9">.44</option>
-        <option value="11.5">.45</option>
+
+    <div class="row" id="scanFields">
+      <div>
+        <label class="f" for="bana">Bana</label>
+        <select id="bana"></select>
+      </div>
+      <div>
+        <label class="f" for="kaliber">Kaliber</label>
+        <select id="kaliber">
+          <option value="auto">Automatisk</option>
+          <option value="5.6">.22</option>
+          <option value="7.8">.32</option>
+          <option value="9.0">9 mm</option>
+          <option value="9.1">.38 / .357</option>
+          <option value="10.9">.44</option>
+          <option value="11.5">.45</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" id="scanBtns">
+      <label class="btn primary" for="cam">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3"></circle></svg>
+        Fotografera
+      </label>
+      <label class="btn" for="pick">Välj bild</label>
+    </div>
+    <input id="cam" class="hidden" type="file" accept="image/*" capture="environment">
+    <input id="pick" class="hidden" type="file" accept="image/*">
+
+    <div class="row">
+      <button class="btn small" id="nySerieBtn">+ Ny serie</button>
+    </div>
+    <div id="nySerie" class="hidden" style="margin-top:10px">
+      <label class="f" for="typ" id="nyLabel">Serietyp för serie 1</label>
+      <select id="typ">
+        <option value="p5">Precision, 5 skott</option>
+        <option value="c30">Snabbserie C30, 6 skott</option>
+        <option value="p15">15-skottsserie, 3 × 5 skott</option>
       </select>
+      <div class="row">
+        <button class="btn small" id="nyAvbryt">Avbryt</button>
+        <button class="btn small dark" id="nyStart">Starta serie</button>
+      </div>
     </div>
-  </div>
-
-  <div class="row">
-    <label class="btn primary" for="cam">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3"></circle></svg>
-      Fotografera
-    </label>
-    <label class="btn" for="pick">Välj bild</label>
-  </div>
-  <input id="cam" class="hidden" type="file" accept="image/*" capture="environment">
-  <input id="pick" class="hidden" type="file" accept="image/*">
+  </section>
 
   <section id="result" class="card hidden" aria-live="polite">
     <div class="total">
       <div>
-        <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--muted)" id="where">BANA 1 · SKJUTLAG 1</div>
+        <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--muted)" id="where">BANA 1</div>
         <div class="n" id="sum">0</div>
       </div>
       <div class="chips" id="chips"></div>
@@ -139,7 +188,7 @@ tr.click:hover td{background:#FBFAF7}
       <canvas id="cv" aria-label="Tavlan med markerade träffar" role="img"></canvas>
       <div class="spin" id="spin">Analyserar…</div>
     </div>
-    <p class="hint" id="hint">Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den.</p>
+    <p class="hint" id="hint"></p>
     <div class="tools">
       <button class="btn small" id="del" disabled>Ta bort</button>
       <button class="btn small" id="rings">Dölj ringar</button>
@@ -154,21 +203,28 @@ tr.click:hover td{background:#FBFAF7}
       </div>
     </details>
     <div class="row" style="margin-top:14px">
-      <button class="btn dark" id="save">Spara resultat</button>
+      <button class="btn" id="cancel">Avbryt</button>
+      <button class="btn dark" id="save">Spara</button>
     </div>
   </section>
 
   <section class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
       <h2 id="listTitle">Skjutlag 1</h2>
       <span style="font-size:13px;color:var(--muted)" id="listCount"></span>
     </div>
-    <table>
-      <thead id="listHead"></thead>
-      <tbody id="list"></tbody>
-    </table>
-    <p class="hint" id="listHint">Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.</p>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--bg);border:1px solid var(--line)"></i>Precision</span>
+      <span><i style="background:#E3ECFB"></i>C30</span>
+      <span><i style="background:#F2C14E"></i>Guld</span>
+    </div>
+    <div id="list"></div>
+    <p class="hint">Tryck på en bana för att se alla serier, träffbild och namn.</p>
   </section>
+
+  <div class="row" style="margin-top:18px">
+    <button class="btn small" id="nyttPass">Avsluta passet och börja ett nytt</button>
+  </div>
 </main>
 
 <div id="detail" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dTitle" style="position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10">
@@ -559,80 +615,116 @@ tr.click:hover td{background:#FBFAF7}
   const $ = id => document.getElementById(id);
   const S = window.TargetScorer;
   const TYPES = {
-    p5:  { label: 'Precision, 5 skott', sub: 'Precision, 5 skott · poäng per skott', shots: 5, c30: false },
-    c30: { label: 'Snabbserie C30', sub: 'Snabbserie, 6 skott · träff i C30-figuren räknas', shots: 6, c30: true },
-    p15: { label: '15-skottsserie', sub: '15-skottsserie · 3 × 5 skott, ingen lagning mellan serierna', shots: 5, c30: false }
+    p5:  { label: 'Precision', long: 'Precision, 5 skott', shots: 5, c30: false },
+    c30: { label: 'Snabbserie C30', long: 'Snabbserie C30, 6 skott', shots: 6, c30: true },
+    p15: { label: '15-skottsserie', long: '15-skottsserie, 3 × 5 skott', shots: 5, c30: false }
   };
-  const store = {
-    get(){ try { return JSON.parse(localStorage.getItem('skytte-resultat') || '{}'); } catch(e){ return {}; } },
-    set(v){ try { localStorage.setItem('skytte-resultat', JSON.stringify(v)); return true; } catch(e){ return false; } }
-  };
-  let typ = 'p5', del = 0, lag = 1, editing = false;
-  let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
-  const isC30 = () => TYPES[typ].c30;
-  let detCal = null, recCal = null;
   const CAL_NAMES = { '5.6': '.22', '7.8': '.32', '9': '9 mm', '9.1': '.38 / .357', '10.9': '.44', '11.5': '.45' };
-  const calShort = v => v ? calName(v).replace(' / .357', '') : '–';
-  const calName = v => CAL_NAMES[String(parseFloat(v))] || (v + ' mm');
+  const calName = v => v ? (CAL_NAMES[String(parseFloat(v))] || (v + ' mm')) : '–';
+  const calShort = v => calName(v).replace(' / .357', '');
+  // Guldserie: .22 minst 46 poäng, grovkaliber minst 43, C30 6 av 6
+  const goldLimit = c => parseFloat(c) < 6 ? 46 : 43;
+
+  // ---------- Lagring: passet i localStorage, bilderna i IndexedDB ----------
+  const PKEY = 'skytte-pass-v2';
+  function loadPass(){ try { return JSON.parse(localStorage.getItem(PKEY)); } catch(e){ return null; } }
+  function savePass(){ try { localStorage.setItem(PKEY, JSON.stringify(pass)); } catch(e){} }
+  function newPass(){ return { start: Date.now(), names: { 1: {}, 2: {} }, lag: { 1: [], 2: [] } }; }
+  let pass = loadPass() || newPass();
+  let dbp = null;
+  function db(){
+    if (dbp) return dbp;
+    dbp = new Promise((res, rej) => { try { const r = indexedDB.open('skytte-bilder', 1); r.onupgradeneeded = () => r.result.createObjectStore('img'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } });
+    return dbp;
+  }
+  async function imgPut(k, v){ try { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('img', 'readwrite'); t.objectStore('img').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); return true; } catch(e){ return false; } }
+  async function imgGet(k){ try { const d = await db(); return await new Promise((res, rej) => { const q = d.transaction('img').objectStore('img').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); } catch(e){ return null; } }
+
+  // ---------- Tillstånd ----------
+  let lag = 1, del = 0, editing = null;
+  let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
+  let detCal = null, recCal = null;
+  const series = () => pass.lag[lag];
+  const cur = () => series()[series().length - 1] || null;
+  const curTyp = () => (editing ? editing.typ : (cur() ? cur().typ : 'p5'));
+  const isC30 = () => TYPES[curTyp()].c30;
   const autoCal = () => $('kaliber').value === 'auto';
   const cal = () => autoCal() ? (recCal || detCal || 5.6) : parseFloat($('kaliber').value);
-  // Bedöm kaliber från hålens mörka kärna: .22 ger runt 3,5–4 mm, 9 mm betydligt större
   const guessCal = d => d > 0 ? (d < 5.0 ? 5.6 : 9.0) : null;
-  const expected = () => TYPES[typ].shots;
+  const expected = () => TYPES[curTyp()].shots;
+  const nameOf = (l, b) => (pass.names[l] || {})[b] || '';
 
   for (let i = 1; i <= 8; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Bana ' + i; $('bana').appendChild(o); }
 
-  // ---------- Val ----------
-  function setTyp(t){
-    typ = t; $('typ').value = t;
-    $('subline').textContent = TYPES[t].sub;
-    $('delserie').classList.toggle('hidden', t !== 'p15');
-    closeResult(); renderList();
+  function fmtDate(t){ return new Date(t).toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · startat ' + new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
+
+  // ---------- Serie och skjutlag ----------
+  function laneDone(s, b){ const r = s.lanes[b]; if (!r) return false; return s.typ === 'p15' ? !!(r.series && r.series[2]) : true; }
+  function partDone(s, b, d){ const r = s.lanes[b]; return s.typ === 'p15' ? !!(r && r.series && r.series[d]) : !!r; }
+  function nextLane(s){ for (let b = 1; b <= 8; b++) if (!partDone(s, b, del)) return b; return null; }
+
+  function renderSerie(){
+    $('passLine').textContent = 'Träningspass · ' + fmtDate(pass.start);
+    [1, 2].forEach(l => { const ss = pass.lag[l]; $('lag' + l + 's').textContent = ss.length ? 'serie ' + ss.length : 'ingen serie'; $('lag' + l).setAttribute('aria-pressed', l === lag); });
+    const s = cur();
+    $('scanFields').classList.toggle('hidden', !s); $('scanBtns').classList.toggle('hidden', !s);
+    $('delserie').classList.toggle('hidden', !s || s.typ !== 'p15');
+    if (!s) {
+      $('serieTitle').textContent = 'Ingen serie startad'; $('prog').innerHTML = ''; $('progText').textContent = 'Starta skjutlagets första serie med knappen nedan.';
+    } else {
+      $('serieTitle').textContent = 'Serie ' + s.nr + ' · ' + TYPES[s.typ].label;
+      let n = 0; $('prog').innerHTML = '';
+      for (let b = 1; b <= 8; b++) { const ok = s.typ === 'p15' ? partDone(s, b, del) : laneDone(s, b); if (ok) n++; const i = document.createElement('span'); if (ok) i.className = 'on'; $('prog').appendChild(i); }
+      const nb = nextLane(s);
+      $('progText').textContent = (s.typ === 'p15' ? 'Del ' + (del + 1) + ': ' : '') + n + ' av 8 banor skannade' + (nb ? ' · nästa: bana ' + nb : ' · klar');
+      document.querySelectorAll('#delserie button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === del));
+    }
+    $('nyLabel').textContent = 'Serietyp för serie ' + (series().length + 1);
+    if (s) $('typ').value = s.typ;
   }
-  function setDel(i){
-    del = i;
-    document.querySelectorAll('#delserie button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === i));
-    closeResult(); renderList();
-  }
-  function setLag(n){
-    lag = n; $('lag1').setAttribute('aria-pressed', n === 1); $('lag2').setAttribute('aria-pressed', n === 2);
-    closeResult(); renderList();
-  }
-  $('typ').onchange = e => setTyp(e.target.value);
-  document.querySelectorAll('#delserie button').forEach(b => b.onclick = () => setDel(+b.dataset.s));
+  function gotoNext(){ const s = cur(); if (!s) return; const nb = nextLane(s); if (nb) $('bana').value = nb; }
+
+  function setLag(n){ lag = n; del = 0; closeResult(); const s = cur(); if (s && s.typ === 'p15') { while (del < 2 && !nextLane(s)) del++; } gotoNext(); renderSerie(); renderList(); }
   $('lag1').onclick = () => setLag(1); $('lag2').onclick = () => setLag(2);
-  $('bana').onchange = () => { if (img && !editing) { loadPrev(); draw(); } renderScore(); };
+  document.querySelectorAll('#delserie button').forEach(b => b.onclick = () => { del = +b.dataset.s; closeResult(); gotoNext(); renderSerie(); });
+  $('nySerieBtn').onclick = () => { $('nySerie').classList.remove('hidden'); $('nySerieBtn').parentElement.classList.add('hidden'); };
+  $('nyAvbryt').onclick = () => { $('nySerie').classList.add('hidden'); $('nySerieBtn').parentElement.classList.remove('hidden'); };
+  $('nyStart').onclick = () => {
+    series().push({ nr: series().length + 1, typ: $('typ').value, start: Date.now(), lanes: {} });
+    savePass(); del = 0; closeResult(); $('bana').value = 1; $('nyAvbryt').onclick(); renderSerie(); renderList();
+  };
+  let armed = false;
+  $('nyttPass').onclick = () => {
+    if (!armed) { armed = true; $('nyttPass').textContent = 'Tryck igen för att börja ett nytt pass'; setTimeout(() => { armed = false; $('nyttPass').textContent = 'Avsluta passet och börja ett nytt'; }, 3000); return; }
+    try { const old = JSON.parse(localStorage.getItem('skytte-pass-arkiv') || '[]'); old.push(pass); localStorage.setItem('skytte-pass-arkiv', JSON.stringify(old)); } catch(e){}
+    pass = newPass(); savePass(); armed = false; $('nyttPass').textContent = 'Avsluta passet och börja ett nytt'; setLag(1);
+  };
   $('kaliber').onchange = () => { renderScore(); draw(); };
 
-  function closeResult(){ recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = false; $('result').classList.add('hidden'); }
+  function closeResult(){ recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; $('result').classList.add('hidden'); }
+  $('cancel').onclick = () => { closeResult(); renderSerie(); };
 
-  // ---------- Lagring ----------
-  const key = () => 'lag' + lag + '-' + typ;
-  function rowFor(bana){ return ((store.get()[key()]) || {})[bana]; }
-  // Tidigare delseriers träffar i mm från mitten (15-skottsserie utan lagning)
-  function prevMm(bana, upto){
-    const r = rowFor(bana); if (!r || !r.series) return [];
+  // Tidigare delseriers hål i en 15-skottsserie (lagas inte mellan delarna), i mm från mitten
+  function prevMm(s, b, upto){
+    const r = s && s.lanes[b]; if (!r || !r.series) return [];
     const out = [];
-    for (let i = 0; i < upto; i++) {
-      const s = r.series[i]; if (!s) continue;
-      const px = s.disc.r / 100;
-      s.hits.forEach(h => out.push({ mx: (h.x - s.disc.cx) / px, my: (h.y - s.disc.cy) / px, s: i }));
-    }
+    for (let i = 0; i < upto; i++) { const d = r.series[i]; if (!d) continue; const px = d.disc.r / 100; d.hits.forEach(h => out.push({ mx: (h.x - d.disc.cx) / px, my: (h.y - d.disc.cy) / px, s: i })); }
     return out;
   }
   function loadPrev(){
-    prev = typ === 'p15' ? prevMm($('bana').value, del) : [];
+    const s = editing ? editing.serie : cur(), d = editing ? editing.del : del, b = editing ? editing.bana : $('bana').value;
+    prev = s && s.typ === 'p15' ? prevMm(s, b, d) : [];
   }
 
   // ---------- Bild och analys ----------
   async function loadBlob(blob){
+    if (!cur()) return;
     let bmp;
-    try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
-    catch(e){ bmp = await createImageBitmap(blob); }
+    try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch(e){ bmp = await createImageBitmap(blob); }
     const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    img = c; editing = false; $('result').classList.remove('hidden');
+    img = c; editing = null; $('result').classList.remove('hidden');
     analyze();
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -646,14 +738,10 @@ tr.click:hover td{background:#FBFAF7}
       $('spin').style.display = 'none';
       loadPrev();
       if (!r.ok) {
-        disc = { cx: img.width / 2, cy: img.height / 2, r: Math.min(img.width, img.height) * 0.4 };
-        hits = [];
-        $('msg').innerHTML = '<div class="warn">Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.</div>';
+        disc = { cx: img.width / 2, cy: img.height / 2, r: Math.min(img.width, img.height) * 0.4 }; hits = [];
       } else {
         disc = r.disc;
-        const px = disc.r / 100, tol = Math.max(3, cal() * 0.6);
-        // Hål som redan fanns i tidigare delserier räknas inte igen
-        const used = new Set();
+        const px = disc.r / 100, tol = Math.max(3, cal() * 0.6), used = new Set();
         hits = [];
         r.hits.forEach(h => {
           const mx = (h.x - disc.cx) / px, my = (h.y - disc.cy) / px;
@@ -662,7 +750,7 @@ tr.click:hover td{background:#FBFAF7}
           if (best >= 0) used.add(best); else hits.push({ x: h.x, y: h.y, merged: h.merged });
         });
       }
-      sel = -1; draw(); renderScore();
+      sel = -1; draw(); renderScore(r.ok ? null : 'Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.');
     }, 30);
   }
   $('cam').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
@@ -671,8 +759,7 @@ tr.click:hover td{background:#FBFAF7}
   // ---------- Rita ----------
   function draw(){
     if (!img || !disc) return;
-    const cv = $('cv'), dpr = window.devicePixelRatio || 1;
-    const W = $('stage').clientWidth;
+    const cv = $('cv'), dpr = window.devicePixelRatio || 1, W = $('stage').clientWidth;
     let half = disc.r * (isC30() ? 1.62 : 1.12);
     hits.forEach(h => { half = Math.max(half, Math.hypot(h.x - disc.cx, h.y - disc.cy) + disc.r * 0.15); });
     half = Math.min(half, disc.r * 2.7);
@@ -690,14 +777,15 @@ tr.click:hover td{background:#FBFAF7}
       const R = S.C30_R * px * k, a = Math.asin(S.C30_FLAT / S.C30_R);
       ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI - a, 2 * Math.PI + a); ctx.closePath();
       ctx.lineWidth = 3 * dpr; ctx.setLineDash([10 * dpr, 6 * dpr]); ctx.strokeStyle = '#3B82F6'; ctx.stroke(); ctx.setLineDash([]);
-      ctx.font = `700 ${12 * dpr}px Inter, sans-serif`; ctx.fillStyle = '#3B82F6'; ctx.fillText('C30', cx - 12 * dpr, Math.max(14 * dpr, cy - R + 18 * dpr));
     }
-    // Hål från tidigare delserier: grå, räknas inte
     prev.forEach(p => {
       const hx = cx + p.mx * px * k, hy = cy + p.my * px * k, hr = Math.max(cal() / 2 * px * k, 6 * dpr);
       ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = 'rgba(200,200,200,.9)'; ctx.stroke();
-      ctx.font = `600 ${10 * dpr}px Inter, sans-serif`; ctx.fillStyle = 'rgba(230,230,230,.95)'; ctx.fillText('S' + (p.s + 1), hx + hr + 2 * dpr, hy + 4 * dpr);
+      ctx.font = `600 ${10 * dpr}px Inter, sans-serif`; ctx.fillStyle = 'rgba(230,230,230,.95)'; ctx.fillText('D' + (p.s + 1), hx + hr + 2 * dpr, hy + 4 * dpr);
     });
+    // Träffbild: linje mellan de två skott som ligger längst ifrån varandra
+    const g = groupPair(hits);
+    if (g) { ctx.beginPath(); ctx.moveTo((hits[g.i].x - view.x0) * k, (hits[g.i].y - view.y0) * k); ctx.lineTo((hits[g.j].x - view.x0) * k, (hits[g.j].y - view.y0) * k); ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeStyle = 'rgba(242,163,58,.95)'; ctx.stroke(); ctx.setLineDash([]); }
     hits.forEach((h, i) => {
       const s = evalHit(h);
       const hx = (h.x - view.x0) * k, hy = (h.y - view.y0) * k, hr = Math.max(cal() / 2 * px * k, 6 * dpr);
@@ -706,8 +794,8 @@ tr.click:hover td{background:#FBFAF7}
       ctx.strokeStyle = i === sel ? '#FFFFFF' : isC30() ? (s.hit ? '#34C759' : '#FF453A') : (s.unsure ? '#FFC067' : '#F2A33A');
       ctx.stroke();
       if (s.unsure && i !== sel) { ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.beginPath(); ctx.arc(hx, hy, hr + 5 * dpr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-      const label = isC30() ? (s.hit ? '' : 'Miss') : s.isX ? 'X' : s.score === 0 ? 'Miss' : String(s.score);
-      if (!label) return;
+      const label = shotLabelC(s, isC30());
+      if (isC30() && s.hit) return;
       ctx.font = `700 ${13 * dpr}px Inter, sans-serif`;
       const tw = ctx.measureText(label).width + 8 * dpr, tx = hx + hr + 3 * dpr, ty = hy - hr - 16 * dpr;
       ctx.fillStyle = 'rgba(20,22,28,.85)'; ctx.fillRect(tx, ty, tw, 17 * dpr);
@@ -716,49 +804,63 @@ tr.click:hover td{background:#FBFAF7}
   }
   window.addEventListener('resize', draw);
 
-  // ---------- Poäng ----------
+  // ---------- Poäng, träffbild, guld ----------
+  function groupPair(pts){ let best = null; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) { const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y); if (!best || d > best.d) best = { i, j, d }; } return best; }
+  // Träffbild i mm, centrum till centrum (= ytterkant till ytterkant minus kalibern)
+  function groupMm(mmPts){ const g = groupPair(mmPts); return g ? g.d : null; }
+  function recMm(rec){ const px = rec.disc.r / 100; return rec.hits.map(h => ({ x: (h.x - rec.disc.cx) / px, y: (h.y - rec.disc.cy) / px })); }
   function evalHit(h){ return isC30() ? S.c30Hit(h, disc, cal()) : S.scoreHit(h, disc, cal()); }
+  function shotLabelC(s, c30){ return c30 ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : String(s.score); }
   function current(){
     const sc = hits.map(evalHit);
-    return { sc, inside: sc.filter(s => s.hit).length, total: sc.reduce((a, s) => a + (s.score || 0), 0),
-      tens: sc.filter(s => s.score === 10).length, xs: sc.filter(s => s.isX).length, unsure: sc.filter(s => s.unsure).length };
+    return { sc, inside: sc.filter(s => s.hit).length, total: sc.reduce((a, s) => a + (s.score || 0), 0), unsure: sc.filter(s => s.unsure).length };
   }
-  function renderScore(){
-    const part = typ === 'p15' ? ' · SERIE ' + (del + 1) : '';
-    $('where').textContent = 'BANA ' + $('bana').value + ' · SKJUTLAG ' + lag + part;
+  function recScores(rec, typ){ const c = parseFloat(rec.cal) || 5.6; return rec.hits.map(h => TYPES[typ].c30 ? S.c30Hit(h, rec.disc, c) : S.scoreHit(h, rec.disc, c)); }
+  // Sammanfattning av en bana i en serie
+  function laneSummary(s, b){
+    const r = s.lanes[b]; if (!r) return null;
+    if (s.typ === 'p15') {
+      const parts = (r.series || []).filter(Boolean); if (!parts.length) return null;
+      const mm = [].concat(...parts.map(recMm));
+      return { text: String(parts.reduce((a, p) => a + p.total, 0)) + (parts.length < 3 ? ' (' + parts.length + '/3)' : ''), points: parts.reduce((a, p) => a + p.total, 0), gold: false, group: groupMm(mm), cal: parts[0].cal, c30: false, partial: parts.length < 3 };
+    }
+    if (s.typ === 'c30') return { text: r.inside + '/' + r.expected, hitsIn: r.inside, of: r.expected, gold: r.inside === 6 && r.expected === 6, group: groupMm(recMm(r)), cal: r.cal, c30: true };
+    return { text: String(r.total), points: r.total, gold: r.total >= goldLimit(r.cal), group: groupMm(recMm(r)), cal: r.cal, c30: false };
+  }
+  const fmtMm = v => v == null ? '–' : Math.round(v) + ' mm';
+
+  function renderScore(err){
+    const s = editing ? editing.serie : cur(), d = editing ? editing.del : del, b = editing ? editing.bana : $('bana').value;
+    if (!s) return;
+    $('where').textContent = 'BANA ' + b + (nameOf(lag, b) ? ' · ' + nameOf(lag, b).toUpperCase() : '') + ' · SERIE ' + s.nr + (s.typ === 'p15' ? ' DEL ' + (d + 1) : '');
     if (!disc) return;
     const c = current(), exp = expected();
     $('sum').textContent = isC30() ? c.inside + '/' + exp : c.total;
     $('chips').innerHTML = '';
-    const chips = isC30() ? [[hits.length, 'skott hittade'], [hits.length - c.inside, 'utanför']] : [[hits.length, 'skott'], [c.tens, '× 10'], [c.xs, '× X']];
-    if (typ === 'p15') {
-      const r = rowFor($('bana').value), others = r && r.series ? r.series.reduce((a, s, i) => a + (s && i !== del ? s.total : 0), 0) : 0;
-      chips.push([others + c.total, 'totalt']);
-    }
+    const px = disc.r / 100, g = groupMm(hits.map(h => ({ x: h.x / px, y: h.y / px })));
+    const chips = isC30() ? [[hits.length, 'skott'], [hits.length - c.inside, 'utanför']] : [[hits.length, 'skott'], [c.sc.filter(x => x.score === 10).length, '× 10']];
+    chips.push([fmtMm(g), 'träffbild']);
     if (autoCal()) chips.push([calName(cal()), editing ? 'sparad' : 'bedömd']);
-    chips.forEach(([n, t]) => { const d = document.createElement('span'); d.className = 'chip'; d.innerHTML = '<strong>' + n + '</strong> ' + t; $('chips').appendChild(d); });
+    const gold = isC30() ? (c.inside === 6 && exp === 6) : (s.typ === 'p5' && c.total >= goldLimit(cal()));
+    chips.forEach(([n, t]) => { const x = document.createElement('span'); x.className = 'chip'; const st = document.createElement('strong'); st.textContent = n; x.append(st, ' ' + t); $('chips').appendChild(x); });
+    if (gold) { const x = document.createElement('span'); x.className = 'chip gold'; x.textContent = '★ Guldserie'; $('chips').appendChild(x); }
     const msgs = [];
-    if (typ === 'p15' && del > 0 && !prev.length) msgs.push(['warn', `Serie ${del} är inte sparad för den här banan, så appen kan inte skilja gamla hål från nya.`]);
-    if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} ${typ === 'p15' && prev.length ? 'nya ' : ''}skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där ett skott saknas.' : 'Ta bort felaktiga träffar.'}`]);
+    if (err) msgs.push(['warn', err]);
+    if (s.typ === 'p15' && d > 0 && !prev.length) msgs.push(['warn', `Del ${d} är inte sparad för den här banan, så appen kan inte skilja gamla hål från nya.`]);
+    if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} ${prev.length ? 'nya ' : ''}skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där ett skott saknas.' : 'Ta bort felaktiga träffar.'}`]);
     if (c.unsure) msgs.push(['warn', `${c.unsure} skott med streckad ring sitter i samma hål. Kontrollera att antalet skott stämmer.`]);
     if (!msgs.length) msgs.push(['ok', 'Allt ser rimligt ut.']);
     $('msg').innerHTML = '';
-    msgs.forEach(([cls, t]) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; $('msg').appendChild(d); });
-    $('hint').textContent = 'Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den.' + (prev.length ? ' Grå ringar är hål från tidigare serier och räknas inte.' : '');
+    msgs.forEach(([cls, t]) => { const x = document.createElement('div'); x.className = cls; x.textContent = t; $('msg').appendChild(x); });
+    $('hint').textContent = 'Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den. Den streckade linjen visar träffbilden.' + (prev.length ? ' Grå ringar är hål från tidigare delar och räknas inte.' : '');
     $('shots').innerHTML = '';
-    const order = isC30() ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0));
-    c.sc.slice().sort((a, b) => order(b) - order(a)).forEach(s => {
-      const d = document.createElement('span'); d.className = 'shot' + (s.unsure ? ' u' : '');
-      d.textContent = isC30() ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : s.score; $('shots').appendChild(d);
-    });
+    const order = isC30() ? (x => x.hit ? 1 : 0) : (x => x.score + (x.isX ? .5 : 0));
+    c.sc.slice().sort((a, b2) => order(b2) - order(a)).forEach(x => { const sp = document.createElement('span'); sp.className = 'shot' + (x.unsure ? ' u' : ''); sp.textContent = shotLabelC(x, isC30()); $('shots').appendChild(sp); });
     $('del').disabled = sel < 0;
   }
 
   // ---------- Peka, lägg till, flytta ----------
-  function toImg(e){
-    const r = $('cv').getBoundingClientRect();
-    return { x: view.x0 + (e.clientX - r.left) / r.width * view.size, y: view.y0 + (e.clientY - r.top) / r.height * view.size, scale: view.size / r.width };
-  }
+  function toImg(e){ const r = $('cv').getBoundingClientRect(); return { x: view.x0 + (e.clientX - r.left) / r.width * view.size, y: view.y0 + (e.clientY - r.top) / r.height * view.size, scale: view.size / r.width }; }
   $('cv').addEventListener('pointerdown', e => {
     if (!view) return;
     const p = toImg(e), hitR = Math.max(cal() / 2 * disc.r / 100, 14 * p.scale);
@@ -784,185 +886,207 @@ tr.click:hover td{background:#FBFAF7}
   });
 
   // ---------- Spara ----------
-  $('save').onclick = () => {
+  $('save').onclick = async () => {
     if (!disc) return;
-    const c = current(), all = store.get(), k = key(), bana = $('bana').value;
-    all[k] = all[k] || {};
+    const s = editing ? editing.serie : cur(), d = editing ? editing.del : del, bana = editing ? editing.bana : $('bana').value;
+    if (!s) return;
+    const c = current();
     const half = view.size / 2, x0 = disc.cx - half, y0 = disc.cy - half, side = half * 2;
-    const out = typ === 'p15' ? 800 : 1000, f = out / side, crop = document.createElement('canvas');
+    const out = 900, f = out / side, crop = document.createElement('canvas');
     crop.width = out; crop.height = out;
     const g = crop.getContext('2d'); g.fillStyle = '#E4E1D6'; g.fillRect(0, 0, out, out);
     g.drawImage(img, x0, y0, side, side, 0, 0, out, out);
-    const rec = { inside: c.inside, expected: expected(), total: c.total, n: hits.length, tens: c.tens, xs: c.xs, at: Date.now(), cal: String(cal()),
+    const imgKey = [pass.start, lag, s.nr, bana, d].join('-');
+    const rec = { inside: c.inside, expected: expected(), total: c.total, n: hits.length, at: Date.now(), cal: String(cal()), imgKey,
       disc: { cx: (disc.cx - x0) * f, cy: (disc.cy - y0) * f, r: disc.r * f },
-      hits: hits.map(h => ({ x: (h.x - x0) * f, y: (h.y - y0) * f })),
-      img: crop.toDataURL('image/jpeg', 0.75) };
-    if (typ === 'p15') {
-      const row = all[k][bana] || { series: [] };
-      row.series[del] = rec;
-      all[k][bana] = row;
-    } else all[k][bana] = rec;
-    if (!store.set(all)) { delete rec.img; store.set(all); }
+      hits: hits.map(h => ({ x: (h.x - x0) * f, y: (h.y - y0) * f })) };
+    await imgPut(imgKey, crop.toDataURL('image/jpeg', 0.75));
+    if (s.typ === 'p15') { const row = s.lanes[bana] || { series: [] }; row.series[d] = rec; s.lanes[bana] = row; }
+    else s.lanes[bana] = rec;
+    savePass();
+    const wasEditing = !!editing;
     $('save').textContent = 'Sparat ✓';
     setTimeout(() => {
-      $('save').textContent = 'Spara resultat';
-      if (!editing) {
-        const b = $('bana');
-        if (+b.value < 8) b.value = +b.value + 1;
-        else if (typ === 'p15' && del < 2) { b.value = 1; setDel(del + 1); }
+      $('save').textContent = 'Spara';
+      closeResult();
+      if (!wasEditing) {
+        const nb = nextLane(s);
+        if (nb) $('bana').value = nb;
+        else if (s.typ === 'p15' && del < 2) { del++; $('bana').value = 1; }
       }
-      closeResult(); renderList(); renderScore();
+      renderSerie(); renderList();
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, 600);
+    }, 500);
   };
 
-  // ---------- Resultatlista ----------
+  // ---------- Resultatlista: en rad per bana, alla serier i passet ----------
+  function cell(sum){
+    const c = document.createElement('span'); c.className = 'cell' + (sum && sum.c30 ? ' c' : '') + (sum && sum.gold ? ' g' : '');
+    c.textContent = sum ? sum.text.replace(/ \(.*\)/, '') : '–'; return c;
+  }
   function renderList(){
-    const rows = (store.get()[key()]) || {};
-    $('listTitle').textContent = TYPES[typ].label + ' · Skjutlag ' + lag;
-    const p15 = typ === 'p15';
-    $('listHead').innerHTML = p15
-      ? '<tr><th>Bana</th><th>Kal.</th><th>S1</th><th>S2</th><th>S3</th><th style="text-align:right">Totalt</th></tr>'
-      : isC30() ? '<tr><th>Bana</th><th>Kaliber</th><th>Skott</th><th>Utanför</th><th style="text-align:right">Träff</th></tr>'
-      : '<tr><th>Bana</th><th>Kaliber</th><th>Skott</th><th style="text-align:right">Poäng</th></tr>';
-    $('listHint').textContent = 'Tryck på en bana för att se alla skott och rätta träffarna.';
-    $('list').innerHTML = '';
-    let done = 0;
-    for (let i = 1; i <= 8; i++) {
-      const r = rows[i], tr = document.createElement('tr');
-      const td = (txt, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (txt !== undefined) c.textContent = txt; tr.appendChild(c); return c; };
-      const first = td();
-      const has = p15 ? !!(r && r.series && r.series.some(Boolean)) : !!r;
-      if (has) {
-        const b = document.createElement('button'); b.className = 'rowbtn'; b.textContent = 'Bana ' + i + ' ›';
-        b.setAttribute('aria-label', 'Visa detaljer för bana ' + i);
-        b.onclick = e => { e.stopPropagation(); showDetail(i); };
-        first.appendChild(b);
-        tr.className = 'click'; tr.onclick = () => showDetail(i);
-      } else first.textContent = 'Bana ' + i;
-      if (p15) {
-        const ser = (r && r.series) || [];
-        const cals = [...new Set(ser.filter(Boolean).map(s => calShort(s.cal)))];
-        td(cals.length ? cals.join(', ') : '–');
-        let tot = 0, n = 0;
-        for (let s = 0; s < 3; s++) { td(ser[s] ? String(ser[s].total) : '–'); if (ser[s]) { tot += ser[s].total; n++; } }
-        td(n ? (n < 3 ? tot + ' (' + n + '/3)' : String(tot)) : '–', 's');
-        if (n === 3) done++;
-      } else {
-        if (r) done++;
-        td(r ? calShort(r.cal) : '–');
-        td(r ? r.n : '–');
-        if (isC30()) td(r ? r.n - r.inside : '–');
-        td(!r ? '–' : isC30() ? r.inside + '/' + r.expected : r.total, 's');
+    const ss = series();
+    $('listTitle').textContent = 'Skjutlag ' + lag;
+    $('listCount').textContent = ss.length + (ss.length === 1 ? ' serie' : ' serier');
+    const list = $('list'); list.innerHTML = '';
+    for (let b = 1; b <= 8; b++) {
+      const sums = ss.map(s => laneSummary(s, b));
+      const prec = sums.filter(x => x && !x.c30), c30s = sums.filter(x => x && x.c30);
+      const golds = sums.filter(x => x && x.gold).length;
+      const cals = [...new Set(sums.filter(Boolean).map(x => calShort(x.cal)))];
+      const row = document.createElement('button'); row.className = 'lane';
+      row.setAttribute('aria-label', 'Bana ' + b + ', visa detaljer');
+      row.onclick = () => showLane(b);
+      const top = document.createElement('span'); top.className = 'ltop';
+      const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = b;
+      const mid = document.createElement('span'); mid.className = 'lmid';
+      const nm = document.createElement('span'); nm.className = nameOf(lag, b) ? 'lname' : 'lname none'; nm.textContent = nameOf(lag, b) || 'Inget namn';
+      mid.appendChild(nm);
+      if (golds) { const gl = document.createElement('span'); gl.className = 'gtag'; gl.textContent = '★ ' + golds + ' guld'; mid.appendChild(gl); }
+      const sub = document.createElement('span'); sub.className = 'lsub';
+      sub.textContent = [cals.join(', '), c30s.length ? 'C30 ' + c30s.reduce((a, x) => a + x.hitsIn, 0) + '/' + c30s.reduce((a, x) => a + x.of, 0) : ''].filter(Boolean).join(' · ') || 'Inga resultat än';
+      mid.appendChild(sub);
+      const tot = document.createElement('span'); tot.className = 'ltot'; tot.textContent = prec.length ? prec.reduce((a, x) => a + x.points, 0) : '–';
+      top.append(badge, mid, tot); row.appendChild(top);
+      if (ss.length) {
+        const cells = document.createElement('span'); cells.className = 'cells'; cells.style.gridTemplateColumns = `repeat(${Math.max(ss.length, 5)}, minmax(0, 1fr))`;
+        sums.forEach(x => cells.appendChild(cell(x)));
+        row.appendChild(cells);
       }
-      $('list').appendChild(tr);
+      list.appendChild(row);
     }
-    $('listCount').textContent = done + ' av 8 klara';
   }
 
-  // ---------- Detaljvy ----------
-  function shotList(rec){
-    const c = rec.cal ? parseFloat(rec.cal) : cal();
-    return rec.hits.map(h => isC30() ? S.c30Hit(h, rec.disc, c) : S.scoreHit(h, rec.disc, c));
-  }
-  function shotLabel(s){ return isC30() ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : String(s.score); }
-  function sortShots(sc){ const o = isC30() ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0)); return sc.slice().sort((a, b) => o(b) - o(a)); }
-  function drawThumb(cv, rec){
-    if (!rec.img) return;
-    const im = new Image();
-    im.onload = () => {
-      cv.width = im.width; cv.height = im.height;
-      const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
-      const c = rec.cal ? parseFloat(rec.cal) : cal(), px = rec.disc.r / 100, hr = Math.max(c / 2 * px, 7);
-      rec.hits.forEach(h => {
-        const s = isC30() ? S.c30Hit(h, rec.disc, c) : S.scoreHit(h, rec.disc, c);
-        g.beginPath(); g.arc(h.x, h.y, hr, 0, Math.PI * 2); g.lineWidth = 3;
-        g.strokeStyle = isC30() ? (s.hit ? '#34C759' : '#FF453A') : '#F2A33A'; g.stroke();
-        const label = shotLabel(s); if (isC30() && s.hit) return;
-        g.font = '700 20px Inter, sans-serif';
-        const tw = g.measureText(label).width + 10, tx = h.x + hr + 3, ty = h.y - hr - 22;
-        g.fillStyle = 'rgba(20,22,28,.85)'; g.fillRect(tx, ty, tw, 24); g.fillStyle = '#FFFFFF'; g.fillText(label, tx + 5, ty + 18);
-      });
-    };
-    im.src = rec.img;
-  }
-  function tally(sc){
-    const wrap = document.createElement('div'); wrap.className = 'tally';
-    const keys = isC30() ? ['Träff', 'Miss'] : ['10x', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'Miss'];
-    keys.forEach(k => {
-      const n = sc.filter(s => shotLabel(s) === k).length;
-      if (!n && !['10x', '10', '9', 'Träff', 'Miss'].includes(k)) return;
-      const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = k;
-      const b = document.createElement('strong'); b.textContent = n + ' st'; d.append(a, b); wrap.appendChild(d);
-    });
-    return wrap;
-  }
-  function seriesCard(title, rec, onEdit){
-    const card = document.createElement('div'); card.className = 'dcard';
-    const sc = shotList(rec);
-    const head = document.createElement('div'); head.className = 'total';
-    const left = document.createElement('div');
-    const h = document.createElement('h2'); h.textContent = title; left.appendChild(h);
-    const shots = document.createElement('div'); shots.className = 'shots';
-    sortShots(sc).forEach(s => { const sp = document.createElement('span'); sp.className = 'shot' + (s.unsure ? ' u' : ''); sp.textContent = shotLabel(s); shots.appendChild(sp); });
-    left.appendChild(shots);
-    const n = document.createElement('div'); n.className = 'n'; n.style.fontSize = '40px';
-    n.textContent = isC30() ? sc.filter(s => s.hit).length + '/' + rec.expected : sc.reduce((a, s) => a + s.score, 0);
-    head.append(left, n); card.appendChild(head);
-    card.appendChild(tally(sc));
-    const cv = document.createElement('canvas'); cv.className = 'dcv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Tavlan med träffar'); card.appendChild(cv);
-    drawThumb(cv, rec);
-    const b = document.createElement('button'); b.className = 'btn small'; b.style.marginTop = '10px'; b.style.width = '100%'; b.textContent = 'Rätta träffar';
-    b.onclick = onEdit; card.appendChild(b);
-    return card;
-  }
-  function showDetail(bana){
-    const r = rowFor(bana); if (!r) return;
-    const cs = typ === 'p15' ? [...new Set((r.series || []).filter(Boolean).map(s => calName(s.cal)))].join(', ') : calName(r.cal);
-    $('dSub').textContent = TYPES[typ].label + ' · Skjutlag ' + lag + (cs ? ' · ' + cs : '');
-    $('dTitle').textContent = 'Bana ' + bana;
-    const body = $('dBody'); body.innerHTML = '';
-    if (typ === 'p15') {
-      const ser = r.series || [];
-      const all = []; ser.forEach(s => { if (s) all.push(...shotList(s)); });
-      const sum = document.createElement('div'); sum.className = 'dcard';
-      const tot = all.reduce((a, s) => a + s.score, 0), n = ser.filter(Boolean).length;
-      sum.innerHTML = '<div class="total"><div><h2>Totalt</h2><div class="hint" style="margin:4px 0 0"></div></div><div class="n"></div></div>';
-      sum.querySelector('.hint').textContent = n + ' av 3 serier · ' + all.length + ' skott';
-      sum.querySelector('.n').textContent = tot;
-      sum.appendChild(tally(all));
-      body.appendChild(sum);
-      ser.forEach((s, i) => { if (s) body.appendChild(seriesCard('Serie ' + (i + 1), s, () => { hideDetail(); openSaved(bana, s, i); })); });
-    } else body.appendChild(seriesCard('Resultat', r, () => { hideDetail(); openSaved(bana, r); }));
+  // ---------- Detaljvyer ----------
+  let back = null;
+  function openDetail(sub, title, fill, onBack){
+    $('dSub').textContent = sub; $('dTitle').textContent = title;
+    $('dBody').innerHTML = ''; fill($('dBody')); back = onBack;
     $('detail').classList.remove('hidden'); $('detail').scrollTop = 0; $('dBack').focus();
   }
-  function hideDetail(){ $('detail').classList.add('hidden'); }
-  $('dBack').onclick = hideDetail;
+  $('dBack').onclick = () => { if (back) back(); else $('detail').classList.add('hidden'); };
 
-  function openSaved(bana, r, s){
-    $('bana').value = bana;
-    if (typeof s === 'number') { del = s; document.querySelectorAll('#delserie button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === s)); }
-    recCal = r.cal ? parseFloat(r.cal) : null;
-    if (!autoCal() && r.cal) { const o = [...$('kaliber').options].find(o => parseFloat(o.value) === parseFloat(r.cal)); if (o) $('kaliber').value = o.value; }
-    if (!r.img) {
-      $('result').classList.remove('hidden'); img = null; disc = null; hits = [];
-      $('msg').innerHTML = '<div class="warn">Bilden för den här tavlan sparades inte eftersom minnet var fullt. Skanna tavlan igen.</div>';
-      return;
-    }
-    const im = new Image();
-    im.onload = () => {
-      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
-      c.getContext('2d').drawImage(im, 0, 0);
-      img = c; editing = true; disc = Object.assign({}, r.disc); hits = r.hits.map(h => ({ x: h.x, y: h.y })); sel = -1;
-      loadPrev();
-      $('result').classList.remove('hidden');
-      draw(); renderScore();
-      $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-    im.src = r.img;
+  function showLane(b){
+    openDetail('Skjutlag ' + lag + ' · ' + fmtDate(pass.start), 'Bana ' + b, body => {
+      const nc = document.createElement('div'); nc.className = 'dcard';
+      const lb = document.createElement('label'); lb.className = 'f'; lb.htmlFor = 'nameIn'; lb.textContent = 'Skyttens namn';
+      const inp = document.createElement('input'); inp.id = 'nameIn'; inp.className = 'txt'; inp.placeholder = 'Inget namn'; inp.value = nameOf(lag, b);
+      inp.oninput = () => { pass.names[lag] = pass.names[lag] || {}; pass.names[lag][b] = inp.value.trim(); savePass(); renderList(); };
+      nc.append(lb, inp); body.appendChild(nc);
+      const ss = series();
+      const sums = ss.map(s => laneSummary(s, b));
+      const prec = sums.filter(x => x && !x.c30), groups = sums.filter(x => x && x.group != null);
+      const st = document.createElement('div'); st.className = 'stats';
+      [['Precision', prec.length ? prec.reduce((a, x) => a + x.points, 0) : '–', prec.length + ' serier'],
+       ['Guld', sums.filter(x => x && x.gold).length, 'serier'],
+       ['Bästa träffbild', groups.length ? fmtMm(Math.min(...groups.map(x => x.group))) : '–', 'centrum–centrum']].forEach(([a, v, c]) => {
+        const box = document.createElement('div'); const l1 = document.createElement('span'); l1.textContent = a; const l2 = document.createElement('strong'); l2.textContent = v; const l3 = document.createElement('span'); l3.textContent = c; box.append(l1, l2, l3); st.appendChild(box);
+      });
+      body.appendChild(st);
+      const t = document.createElement('div'); t.className = 'dcard';
+      if (!ss.length) t.textContent = 'Inga serier i passet än.';
+      ss.slice().reverse().forEach(s => {
+        const x = laneSummary(s, b);
+        const r = document.createElement('button'); r.className = 'srow' + (x && x.gold ? ' g' : '');
+        const a = document.createElement('span'); a.className = 'snr'; a.textContent = s.nr;
+        const m = document.createElement('span'); m.className = 'smid'; m.textContent = TYPES[s.typ].label + (x ? ' · ' + calShort(x.cal) : '');
+        const v = document.createElement('span'); v.className = 'sval'; v.textContent = x ? (x.gold ? '★ ' : '') + x.text : '–';
+        const gsp = document.createElement('span'); gsp.className = 'sgrp'; gsp.textContent = x ? fmtMm(x.group) : '';
+        r.append(a, m, v, gsp);
+        if (x) r.onclick = () => showSerie(b, s); else r.disabled = true;
+        t.appendChild(r);
+      });
+      body.appendChild(t);
+    }, () => $('detail').classList.add('hidden'));
   }
 
-  renderList();
+  function drawThumb(cv, rec, typ){
+    imgGet(rec.imgKey).then(src => {
+      if (!src) return;
+      const im = new Image();
+      im.onload = () => {
+        cv.width = im.width; cv.height = im.height;
+        const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+        const c = parseFloat(rec.cal) || 5.6, px = rec.disc.r / 100, hr = Math.max(c / 2 * px, 7), c30 = TYPES[typ].c30;
+        const gp = groupPair(rec.hits);
+        if (gp) { g.beginPath(); g.moveTo(rec.hits[gp.i].x, rec.hits[gp.i].y); g.lineTo(rec.hits[gp.j].x, rec.hits[gp.j].y); g.lineWidth = 3; g.setLineDash([10, 6]); g.strokeStyle = '#F2A33A'; g.stroke(); g.setLineDash([]); }
+        rec.hits.forEach(h => {
+          const s = c30 ? S.c30Hit(h, rec.disc, c) : S.scoreHit(h, rec.disc, c);
+          g.beginPath(); g.arc(h.x, h.y, hr, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = c30 ? (s.hit ? '#34C759' : '#FF453A') : '#F2A33A'; g.stroke();
+          if (c30 && s.hit) return;
+          const label = shotLabelC(s, c30); g.font = '700 20px Inter, sans-serif';
+          const tw = g.measureText(label).width + 10, tx = h.x + hr + 3, ty = h.y - hr - 22;
+          g.fillStyle = 'rgba(20,22,28,.85)'; g.fillRect(tx, ty, tw, 24); g.fillStyle = '#FFFFFF'; g.fillText(label, tx + 5, ty + 18);
+        });
+      };
+      im.src = src;
+    });
+  }
+  function serieCard(title, rec, typ, onEdit){
+    const card = document.createElement('div'); card.className = 'dcard';
+    const sc = recScores(rec, typ), c30 = TYPES[typ].c30;
+    const total = c30 ? sc.filter(s => s.hit).length + '/' + rec.expected : sc.reduce((a, s) => a + s.score, 0);
+    const gold = c30 ? (rec.inside === 6 && rec.expected === 6) : (typ === 'p5' && rec.total >= goldLimit(rec.cal));
+    const head = document.createElement('div'); head.className = 'total';
+    const left = document.createElement('div');
+    const h = document.createElement('h2'); h.textContent = title + (gold ? '  ★ Guld' : ''); left.appendChild(h);
+    const shots = document.createElement('div'); shots.className = 'shots';
+    const order = c30 ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0));
+    sc.slice().sort((a, b) => order(b) - order(a)).forEach(s => { const sp = document.createElement('span'); sp.className = 'shot' + (s.unsure ? ' u' : ''); sp.textContent = shotLabelC(s, c30); shots.appendChild(sp); });
+    left.appendChild(shots);
+    const n = document.createElement('div'); n.className = 'n'; n.style.fontSize = '40px'; n.textContent = total;
+    head.append(left, n); card.appendChild(head);
+    const gmm = groupMm(recMm(rec)), c = parseFloat(rec.cal) || 5.6;
+    const gp = document.createElement('p'); gp.className = 'grp';
+    gp.textContent = gmm == null ? 'Träffbild: för få skott.' : `Träffbild ${Math.round(gmm)} mm centrum–centrum (${Math.round(gmm + c)} mm ytterkant till ytterkant minus kalibern ${calName(rec.cal)}, ${String(c).replace('.', ',')} mm).`;
+    card.appendChild(gp);
+    if (!c30) {
+      const ty = document.createElement('div'); ty.className = 'tally';
+      ['10x', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'Miss'].forEach(k => {
+        const cnt = sc.filter(s => shotLabelC(s, false) === k).length; if (!cnt && !['10x', '10', '9'].includes(k)) return;
+        const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = k; const b = document.createElement('strong'); b.textContent = cnt + ' st'; d.append(a, b); ty.appendChild(d);
+      });
+      card.appendChild(ty);
+    }
+    const cv = document.createElement('canvas'); cv.className = 'dcv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Tavlan med träffar och träffbild'); card.appendChild(cv);
+    drawThumb(cv, rec, typ);
+    const b = document.createElement('button'); b.className = 'btn small'; b.style.marginTop = '10px'; b.style.width = '100%'; b.textContent = 'Rätta träffar'; b.onclick = onEdit; card.appendChild(b);
+    return card;
+  }
+  function showSerie(b, s){
+    const r = s.lanes[b];
+    openDetail('Bana ' + b + (nameOf(lag, b) ? ' · ' + nameOf(lag, b) : '') + ' · Skjutlag ' + lag, 'Serie ' + s.nr + ' · ' + TYPES[s.typ].label, body => {
+      if (s.typ === 'p15') {
+        const parts = r.series || [];
+        const sum = laneSummary(s, b);
+        const tc = document.createElement('div'); tc.className = 'dcard';
+        const h = document.createElement('h2'); h.textContent = 'Totalt ' + sum.text; tc.appendChild(h);
+        const gp = document.createElement('p'); gp.className = 'grp'; gp.textContent = 'Träffbild för alla skott: ' + fmtMm(sum.group) + ' centrum–centrum.'; tc.appendChild(gp);
+        body.appendChild(tc);
+        parts.forEach((p, i) => { if (p) body.appendChild(serieCard('Del ' + (i + 1), p, s.typ, () => editSaved(s, b, i))); });
+      } else body.appendChild(serieCard('Resultat', r, s.typ, () => editSaved(s, b, 0)));
+    }, () => showLane(b));
+  }
+
+  function editSaved(s, b, d){
+    const rec = s.typ === 'p15' ? s.lanes[b].series[d] : s.lanes[b];
+    $('detail').classList.add('hidden');
+    imgGet(rec.imgKey).then(src => {
+      if (!src) { alertBox('Bilden för den här tavlan finns inte kvar. Skanna tavlan igen.'); return; }
+      const im = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
+        img = c; editing = { serie: s, bana: b, del: d, typ: s.typ }; recCal = parseFloat(rec.cal) || null;
+        disc = Object.assign({}, rec.disc); hits = rec.hits.map(h => ({ x: h.x, y: h.y })); sel = -1;
+        loadPrev(); $('result').classList.remove('hidden'); draw(); renderScore();
+        $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+      im.src = src;
+    });
+  }
+  function alertBox(t){ $('result').classList.remove('hidden'); img = null; disc = null; hits = []; $('msg').innerHTML = ''; const d = document.createElement('div'); d.className = 'warn'; d.textContent = t; $('msg').appendChild(d); }
+
+  setLag(1);
 })();
 </script>
 </body>
