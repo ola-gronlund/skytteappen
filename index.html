@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skytteappen</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skytteappen">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F5F4F0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F5F4F0;--ink:#14161C;--muted:#5C6170;--line:#DAD8D0;--card:#FFFFFF;--accent:#F2A33A;--warn-bg:#FFF1DC;--warn-line:#F2C27A;--warn-ink:#5A3300;--bad:#A32020}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-family:'Space Grotesk',sans-serif;font-size:26px;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:#EDEBE4}
+.seg button{height:44px;border:none;border-radius:10px;background:transparent;font:600 15px Inter,sans-serif;color:#4A4E5A}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.row{display:flex;gap:10px;margin-top:10px}
+.row>*{flex:1}
+label.f{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+select{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font:600 15px Inter,sans-serif;padding:0 10px;color:var(--ink)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:700 16px 'Space Grotesk',sans-serif;color:var(--ink);cursor:pointer;text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.small{height:44px;font-size:14px}
+.btn:disabled{opacity:.45}
+.examples{display:flex;gap:8px;margin-top:8px;align-items:center;font-size:13px;color:var(--muted)}
+.examples button{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);font:600 13px Inter,sans-serif;color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:14px}
+.total{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.total .n{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:52px;line-height:1}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:13px}
+.warn{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);font-size:13px;line-height:1.4}
+.ok{margin-top:10px;padding:10px 12px;border-radius:12px;background:#E5F4E8;border:1px solid #9CCDA6;color:#1D4D2A;font-size:13px}
+#stage{position:relative;margin-top:12px;border-radius:14px;overflow:hidden;background:#E4E1D6;touch-action:none}
+#cv{display:block;width:100%;height:auto}
+.hint{font-size:12px;color:var(--muted);margin:8px 2px 0;line-height:1.4}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.shots{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.shot{min-width:40px;height:34px;padding:0 8px;border-radius:8px;display:flex;align-items:center;justify-content:center;font:700 15px 'Space Grotesk',sans-serif;background:var(--bg);border:1px solid var(--line)}
+.shot.u{background:var(--warn-bg);border-color:var(--warn-line)}
+details{margin-top:10px}
+summary{font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;padding:6px 0}
+.nudge{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.nudge button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:600 14px Inter,sans-serif;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.s{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;text-align:right}
+.spin{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(245,244,240,.8);font-weight:600}
+.hidden{display:none!important}
+h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
+.edit{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.linkbtn{background:none;border:none;color:var(--bad);font:600 13px Inter,sans-serif;padding:8px 0;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h1>Skanna tavla</h1>
+  <p class="sub" id="subline">Prototyp · precisionstavla, 25 m</p>
+
+  <div class="seg" role="group" aria-label="Skjutform" style="margin-bottom:8px">
+    <button id="mPrec" aria-pressed="true">Precision</button>
+    <button id="mC30" aria-pressed="false">C30 (träff/miss)</button>
+  </div>
+  <div class="seg" role="group" aria-label="Skjutlag">
+    <button id="lag1" aria-pressed="true">Skjutlag 1</button>
+    <button id="lag2" aria-pressed="false">Skjutlag 2</button>
+  </div>
+
+  <div class="row">
+    <div>
+      <label class="f" for="bana">Bana</label>
+      <select id="bana"></select>
+    </div>
+    <div>
+      <label class="f" for="kaliber">Kaliber</label>
+      <select id="kaliber">
+        <option value="5.6">.22</option>
+        <option value="7.8">.32</option>
+        <option value="9.0">9 mm</option>
+        <option value="9.1">.38 / .357</option>
+        <option value="10.9">.44</option>
+        <option value="11.5">.45</option>
+      </select>
+    </div>
+    <div>
+      <label class="f" for="antal">Antal skott</label>
+      <select id="antal">
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="10">10</option>
+        <option value="15">15</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <label class="btn primary" for="cam">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      Fotografera
+    </label>
+    <label class="btn" for="pick">Välj bild</label>
+  </div>
+  <input id="cam" class="hidden" type="file" accept="image/*" capture="environment">
+  <input id="pick" class="hidden" type="file" accept="image/*">
+  <div class="examples">Testa:
+    <button data-ex="exempel1.jpg">15 skott</button>
+    <button data-ex="exempel2.jpg">5 skott</button>
+    <button data-ex="exempel3.jpg">Lappad</button>
+    <button data-ex="exempel4.jpg">Med sexa</button>
+  </div>
+
+  <section id="result" class="card hidden" aria-live="polite">
+    <div class="total">
+      <div>
+        <div style="font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--muted)" id="where">BANA 1 · SKJUTLAG 1</div>
+        <div class="n" id="sum">0</div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div id="msg"></div>
+    <div id="stage">
+      <canvas id="cv" aria-label="Tavlan med markerade träffar" role="img"></canvas>
+      <div class="spin" id="spin">Analyserar…</div>
+    </div>
+    <p class="hint">Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den.</p>
+    <div class="tools">
+      <button class="btn small" id="del" disabled>Ta bort</button>
+      <button class="btn small" id="rings">Dölj ringar</button>
+      <button class="btn small" id="redo">Analysera om</button>
+    </div>
+    <div class="shots" id="shots"></div>
+    <details>
+      <summary>Ringarna stämmer inte? Justera tavlan</summary>
+      <div class="nudge">
+        <button data-n="u">Upp</button><button data-n="big">Större</button><button data-n="small">Mindre</button>
+        <button data-n="l">Vänster</button><button data-n="d">Ner</button><button data-n="r">Höger</button>
+      </div>
+    </details>
+    <div class="row" style="margin-top:14px">
+      <button class="btn dark" id="save">Spara resultat</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 id="listTitle">Skjutlag 1</h2>
+      <span style="font-size:13px;color:var(--muted)" id="listCount"></span>
+    </div>
+    <table>
+      <thead><tr><th>Bana</th><th>Skott</th><th id="col3">10 / X</th><th style="text-align:right" id="col4">Poäng</th><th><span class="hidden">Ändra</span></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+    <p class="hint">Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.</p>
+  </section>
+</main>
+
+<script>
+// Skytteappen – bildanalys av precisionstavla (svart spegel = ring 7, diameter 200 mm)
+// Ren JavaScript utan beroenden. Fungerar både i webbläsaren och i Node.
+(function (root) {
+  const RING_STEP_MM = 25;      // varje ring är 25 mm bredare i radie
+  const BLACK_RADIUS_MM = 100;  // ring 7 = svarta ytans kant
+  const X_RADIUS_MM = 12.5;     // innertia
+
+  // ---------- Hjälpfunktioner ----------
+  function toGray(img, maxDim) {
+    const s = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const w = Math.round(img.width * s), h = Math.round(img.height * s);
+    const g = new Float32Array(w * h);
+    const sx = img.width / w, sy = img.height / h;
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.floor(y * sy), y1 = Math.max(y0 + 1, Math.floor((y + 1) * sy));
+      for (let x = 0; x < w; x++) {
+        const x0 = Math.floor(x * sx), x1 = Math.max(x0 + 1, Math.floor((x + 1) * sx));
+        let sum = 0, n = 0;
+        for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+          const i = (yy * img.width + xx) * 4;
+          sum += 0.299 * img.data[i] + 0.587 * img.data[i + 1] + 0.114 * img.data[i + 2]; n++;
+        }
+        g[y * w + x] = sum / n;
+      }
+    }
+    return { g, w, h, scale: s };
+  }
+
+  function otsu(g) {
+    const hist = new Array(256).fill(0);
+    for (let i = 0; i < g.length; i++) hist[Math.min(255, Math.max(0, g[i] | 0))]++;
+    let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let sumB = 0, wB = 0, best = 0, t = 128;
+    for (let i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue;
+      const wF = g.length - wB; if (!wF) break;
+      sumB += i * hist[i];
+      const mB = sumB / wB, mF = (sum - sumB) / wF;
+      const v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > best) { best = v; t = i; }
+    }
+    return t;
+  }
+
+  // Integralbild för snabb lokal medelvärdesberäkning
+  function integral(g, w, h) {
+    const I = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) {
+        row += g[y * w + x];
+        I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row;
+      }
+    }
+    return I;
+  }
+  function boxMean(I, w, h, x, y, r) {
+    const x0 = Math.max(0, x - r), y0 = Math.max(0, y - r);
+    const x1 = Math.min(w, x + r + 1), y1 = Math.min(h, y + r + 1);
+    const W = w + 1;
+    const s = I[y1 * W + x1] - I[y0 * W + x1] - I[y1 * W + x0] + I[y0 * W + x0];
+    return s / ((x1 - x0) * (y1 - y0));
+  }
+
+  function circleFrom3(a, b, c) {
+    const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    if (Math.abs(d) < 1e-9) return null;
+    const a2 = a[0] * a[0] + a[1] * a[1], b2 = b[0] * b[0] + b[1] * b[1], c2 = c[0] * c[0] + c[1] * c[1];
+    const cx = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
+    const cy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
+    return { cx, cy, r: Math.hypot(a[0] - cx, a[1] - cy) };
+  }
+
+  // Minstakvadratanpassning av cirkel (Kåsa)
+  function fitCircle(pts) {
+    let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0, sz = 0;
+    const n = pts.length;
+    for (const [x, y] of pts) {
+      const z = x * x + y * y;
+      sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; sxz += x * z; syz += y * z; sz += z;
+    }
+    // Lös [sxx sxy sx; sxy syy sy; sx sy n] [A B C] = [sxz syz sz]
+    const M = [[sxx, sxy, sx, sxz], [sxy, syy, sy, syz], [sx, sy, n, sz]];
+    for (let i = 0; i < 3; i++) {
+      let p = i; for (let k = i + 1; k < 3; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k;
+      [M[i], M[p]] = [M[p], M[i]];
+      for (let k = 0; k < 3; k++) if (k !== i) {
+        const f = M[k][i] / M[i][i];
+        for (let j = i; j < 4; j++) M[k][j] -= f * M[i][j];
+      }
+    }
+    const A = M[0][3] / M[0][0], B = M[1][3] / M[1][1], C = M[2][3] / M[2][2];
+    const cx = A / 2, cy = B / 2;
+    return { cx, cy, r: Math.sqrt(C + cx * cx + cy * cy) };
+  }
+
+  // ---------- 1. Hitta svarta ytan ----------
+  function findBlackDisc(G) {
+    const { g, w, h } = G;
+    const T = otsu(g);
+    let cnt = 0, mx = 0, my = 0, light = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = g[y * w + x];
+      if (v < T) { cnt++; mx += x; my += y; } else light.push(v);
+    }
+    if (cnt < 100) return null;
+    light.sort((a, b) => a - b);
+    const paper = light[Math.floor(light.length * 0.6)] || 200;
+    const lightT = T + 0.45 * (paper - T);
+    let cx0 = mx / cnt, cy0 = my / cnt;
+    const R0 = Math.sqrt(cnt / Math.PI);
+    const run = Math.max(4, Math.round(R0 * 0.04));
+    const pts = [];
+    const N = 720;
+    for (let a = 0; a < N; a++) {
+      const t = (a / N) * 2 * Math.PI, dx = Math.cos(t), dy = Math.sin(t);
+      for (let r = Math.round(R0 * 0.55); r < R0 * 1.7; r++) {
+        const x = Math.round(cx0 + dx * r), y = Math.round(cy0 + dy * r);
+        if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) break;
+        if (g[y * w + x] < lightT) continue;
+        // Kräv en längre ljus sträcka (pappret), inte en tunn vit ringlinje
+        let ok = true;
+        for (let k = 1; k <= run; k++) {
+          const xx = Math.round(cx0 + dx * (r + k)), yy = Math.round(cy0 + dy * (r + k));
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) { ok = false; break; }
+          if (g[yy * w + xx] < lightT) { ok = false; break; }
+        }
+        // ... och mörkt precis innanför
+        if (ok) {
+          let dark = 0;
+          for (let k = 2; k <= run; k++) {
+            const xx = Math.round(cx0 - dx * 0 + dx * (r - k)), yy = Math.round(cy0 + dy * (r - k));
+            if (g[yy * w + xx] < T) dark++;
+          }
+          if (dark >= (run - 1) * 0.7) pts.push([x - dx * 0.5, y - dy * 0.5]);
+          break;
+        }
+      }
+    }
+    if (pts.length < 30) return null;
+    // RANSAC
+    let best = null, bestIn = [];
+    let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let it = 0; it < 400; it++) {
+      const c = circleFrom3(pts[(rnd() * pts.length) | 0], pts[(rnd() * pts.length) | 0], pts[(rnd() * pts.length) | 0]);
+      if (!c || c.r < R0 * 0.5 || c.r > R0 * 2) continue;
+      const tol = c.r * 0.008 + 1;
+      const inl = pts.filter(p => Math.abs(Math.hypot(p[0] - c.cx, p[1] - c.cy) - c.r) < tol);
+      if (inl.length > bestIn.length) { best = c; bestIn = inl; }
+    }
+    if (!best) return null;
+    let c = fitCircle(bestIn);
+    const inl2 = pts.filter(p => Math.abs(Math.hypot(p[0] - c.cx, p[1] - c.cy) - c.r) < c.r * 0.006 + 1);
+    if (inl2.length > 20) c = fitCircle(inl2);
+    return { cx: c.cx, cy: c.cy, r: c.r, T, paper, support: inl2.length / N };
+  }
+
+  // ---------- 1b. Förfina med de vita ringlinjerna (25, 50, 75 mm) ----------
+  function ransacCircle(pts, Rguess) {
+    if (pts.length < 20) return null;
+    let best = null, bestIn = [];
+    let seed = 987; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let it = 0; it < 300; it++) {
+      const c = circleFrom3(pts[(rnd() * pts.length) | 0], pts[(rnd() * pts.length) | 0], pts[(rnd() * pts.length) | 0]);
+      if (!c || c.r < Rguess * 0.8 || c.r > Rguess * 1.2) continue;
+      const tol = Math.max(1.5, c.r * 0.01);
+      const inl = pts.filter(p => Math.abs(Math.hypot(p[0] - c.cx, p[1] - c.cy) - c.r) < tol);
+      if (inl.length > bestIn.length) { best = c; bestIn = inl; }
+    }
+    if (!best || bestIn.length < 20) return null;
+    const c = fitCircle(bestIn);
+    c.n = bestIn.length;
+    return c;
+  }
+
+  function refineWithRings(G, disc, navy) {
+    const { g, w, h } = G;
+    let cx = disc.cx, cy = disc.cy, px = disc.r / BLACK_RADIUS_MM;
+    const brightT = navy + 0.45 * (disc.paper - navy);
+    let rings = [];
+    for (const win of [0.07, 0.035]) {
+      rings = [];
+      for (const Rmm of [25, 50, 75]) {
+        const pts = [];
+        const N = 540;
+        for (let a = 0; a < N; a++) {
+          const t = (a / N) * 2 * Math.PI, dx = Math.cos(t), dy = Math.sin(t);
+          const r0 = Rmm * px * (1 - win), r1 = Rmm * px * (1 + win);
+          let bestV = -1, bestR = 0;
+          for (let r = r0; r <= r1; r += 0.5) {
+            const x = Math.round(cx + dx * r), y = Math.round(cy + dy * r);
+            if (x < 0 || y < 0 || x >= w || y >= h) { bestV = -1; break; }
+            const v = g[y * w + x];
+            if (v > bestV) { bestV = v; bestR = r; }
+          }
+          if (bestV < brightT) continue;
+          // En tunn linje: mörkt 1,5 mm på båda sidor
+          const off = 1.5 * px;
+          const xa = Math.round(cx + dx * (bestR - off)), ya = Math.round(cy + dy * (bestR - off));
+          const xb = Math.round(cx + dx * (bestR + off)), yb = Math.round(cy + dy * (bestR + off));
+          if (xa < 0 || ya < 0 || xb < 0 || yb < 0 || xa >= w || xb >= w || ya >= h || yb >= h) continue;
+          if (g[ya * w + xa] > navy + 40 || g[yb * w + xb] > navy + 40) continue;
+          pts.push([cx + dx * bestR, cy + dy * bestR]);
+        }
+        const c = ransacCircle(pts, Rmm * px);
+        if (c) rings.push({ Rmm, c });
+      }
+      if (!rings.length) break;
+      // Väg ihop: centrum från ringarna, skala från förhållandet radie/mm
+      let wsum = 0, ncx = 0, ncy = 0, npx = 0;
+      for (const { Rmm, c } of rings) {
+        const wt = c.n * Rmm;
+        ncx += c.cx * wt; ncy += c.cy * wt; npx += (c.r / Rmm) * wt; wsum += wt;
+      }
+      cx = ncx / wsum; cy = ncy / wsum; px = npx / wsum;
+    }
+    return { cx, cy, r: px * BLACK_RADIUS_MM, rings: rings.map(x => ({ Rmm: x.Rmm, n: x.c.n })) };
+  }
+
+  // ---------- 2. Hitta hål ----------
+  function discNavy(G, disc) {
+    const { g, w, h } = G; const vals = [];
+    const step = Math.max(1, Math.round(disc.r / 150));
+    for (let y = Math.max(0, Math.floor(disc.cy - disc.r)); y < Math.min(h, disc.cy + disc.r); y += step)
+      for (let x = Math.max(0, Math.floor(disc.cx - disc.r)); x < Math.min(w, disc.cx + disc.r); x += step) {
+        if (Math.hypot(x - disc.cx, y - disc.cy) > disc.r * 0.95) continue;
+        const v = g[y * w + x]; if (v < disc.T) vals.push(v);
+      }
+    vals.sort((a, b) => a - b);
+    return vals[Math.floor(vals.length / 2)] || 60;
+  }
+
+  // Tryck på det ljusa pappret utanför den svarta ytan (siffror 6 och 5, logotyper nere till vänster), i mm från mitten
+  const PRINT_ZONES = [[-63,112,15],[-100,108,18]];
+  for (const rr of [112.5, 137.5, 162.5, 187.5, 212.5, 237.5]) PRINT_ZONES.push([0, rr, 10], [0, -rr, 10], [rr, 0, 10], [-rr, 0, 10]);
+  function inPrint(x, y) {
+    if (Math.hypot(x, y) < 104) return false;
+    return PRINT_ZONES.some(([zx, zy, zr]) => Math.hypot(x - zx, y - zy) < zr);
+  }
+
+  function findHoles(G, disc, navy, opts) {
+    const { g, w, h } = G;
+    const px = disc.r / BLACK_RADIUS_MM;
+    const maxR = disc.r * (opts.maxRadiusMm || 103) / BLACK_RADIUS_MM;
+    const coreT = navy * opts.coreRatio, deepT = navy * 0.25;
+    const x0 = Math.max(0, Math.floor(disc.cx - maxR)), x1 = Math.min(w, Math.ceil(disc.cx + maxR));
+    const y0 = Math.max(0, Math.floor(disc.cy - maxR)), y1 = Math.min(h, Math.ceil(disc.cy + maxR));
+    const core = new Uint8Array(w * h);
+    const I = integral(g, w, h), bgR = Math.max(4, Math.round(8 * px));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      if (Math.hypot(x - disc.cx, y - disc.cy) > maxR) continue;
+      const v = g[y * w + x];
+      if (v >= coreT * 1.6) continue;
+      const bg = Math.max(navy * 0.6, boxMean(I, w, h, x, y, bgR));
+      if (v < bg * opts.coreRatio) core[y * w + x] = v < Math.min(bg * 0.25, 30) ? 2 : 1;
+    }
+    // Slå ihop fragment: dilatera ca 1 mm
+    const dr = Math.max(1, Math.round(1.0 * px));
+    const tmp = new Uint8Array(w * h), dil = new Uint8Array(w * h);
+    for (let y = y0; y < y1; y++) { let last = -1e9; for (let x = x0; x < x1; x++) { if (core[y * w + x]) last = x; if (x - last <= dr) tmp[y * w + x] = 1; } last = 1e9; for (let x = x1 - 1; x >= x0; x--) { if (core[y * w + x]) last = x; if (last - x <= dr) tmp[y * w + x] = 1; } }
+    for (let x = x0; x < x1; x++) { let last = -1e9; for (let y = y0; y < y1; y++) { if (tmp[y * w + x]) last = y; if (y - last <= dr) dil[y * w + x] = 1; } last = 1e9; for (let y = y1 - 1; y >= y0; y--) { if (tmp[y * w + x]) last = y; if (last - y <= dr) dil[y * w + x] = 1; } }
+    const lab = new Int32Array(w * h), comps = [], stack = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * w + x;
+      if (!dil[i] || lab[i]) continue;
+      const id = comps.length + 1;
+      let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, deep = 0, coreN = 0, minx = x, maxx = x, miny = y, maxy = y;
+      stack.push(i); lab[i] = id;
+      while (stack.length) {
+        const j = stack.pop(), jx = j % w, jy = (j / w) | 0;
+        n++; if (core[j]) { coreN++; sx += jx; sy += jy; sxx += jx * jx; syy += jy * jy; sxy += jx * jy; if (core[j] === 2) deep++; }
+        if (jx < minx) minx = jx; if (jx > maxx) maxx = jx; if (jy < miny) miny = jy; if (jy > maxy) maxy = jy;
+        if (jx > x0 && !lab[j - 1] && dil[j - 1]) { lab[j - 1] = id; stack.push(j - 1); }
+        if (jx < x1 - 1 && !lab[j + 1] && dil[j + 1]) { lab[j + 1] = id; stack.push(j + 1); }
+        if (jy > y0 && !lab[j - w] && dil[j - w]) { lab[j - w] = id; stack.push(j - w); }
+        if (jy < y1 - 1 && !lab[j + w] && dil[j + w]) { lab[j + w] = id; stack.push(j + w); }
+      }
+      if (!coreN) continue;
+      const mx = sx / coreN, my = sy / coreN;
+      const cxx = sxx / coreN - mx * mx, cyy = syy / coreN - my * my, cxy = sxy / coreN - mx * my;
+      const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, q = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+      comps.push({ n, coreN, deep, x: mx, y: my, l1: tr / 2 + q, l2: Math.max(tr / 2 - q, 1e-6), ang: 0.5 * Math.atan2(2 * cxy, cxx - cyy), bw: (maxx - minx + 1) / px, bh: (maxy - miny + 1) / px });
+    }
+    const mm2 = px * px;
+    const cand = comps.filter(c => {
+      const areaMm = c.n / mm2, deepMm = c.deep / mm2;
+      const elong = Math.sqrt(c.l1 / c.l2);
+      if (inPrint((c.x - disc.cx) / px, (c.y - disc.cy) / px)) return false;
+      return areaMm > 8 && areaMm < 400 && deepMm > 1.5 && elong < 3.5 && Math.max(c.bw, c.bh) < opts.caliber * 4;
+    });
+    const roundAreas = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.n).sort((a, b) => a - b);
+    let single = roundAreas.length >= 2 ? roundAreas[Math.floor(roundAreas.length / 2)] : Math.PI * Math.pow(opts.caliber / 2 + 1, 2) * mm2;
+    const hits = [];
+    for (const c of cand) {
+      const elong = Math.sqrt(c.l1 / c.l2);
+      const kE = elong < 2.1 ? 1 : elong < 3.0 ? 2 : 3;
+      const kA = Math.max(1, Math.round(c.n / single));
+      const k = Math.min(kE, Math.max(kA, kE > 1 ? 2 : 1));
+      if (k === 1) { hits.push({ x: c.x, y: c.y }); continue; }
+      const half = Math.sqrt(c.l1) * 1.1;
+      for (let i = 0; i < k; i++) {
+        const t = (i / (k - 1) - 0.5) * 2 * half;
+        hits.push({ x: c.x + Math.cos(c.ang) * t, y: c.y + Math.sin(c.ang) * t, merged: k });
+      }
+    }
+    return { hits, single: single / mm2, comps: cand.length };
+  }
+
+  // ---------- 3. Poäng ----------
+  function scoreHit(hit, disc, caliber) {
+    const pxPerMm = disc.r / BLACK_RADIUS_MM;
+    const d = Math.hypot(hit.x - disc.cx, hit.y - disc.cy) / pxPerMm; // mm från mitten
+    const e = d - caliber / 2; // närmaste kant på kulhålet
+    let k = Math.ceil(e / RING_STEP_MM); if (k < 1) k = 1;
+    let score = 11 - k; if (score < 0) score = 0;
+    const x = score === 10 && e <= X_RADIUS_MM;
+    // Osäker om hålkanten ligger nära en ringlinje
+    let nearest = Infinity;
+    for (let r = X_RADIUS_MM; r <= 250; r += (r === X_RADIUS_MM ? 12.5 : 25)) nearest = Math.min(nearest, Math.abs(e - r));
+    return { score, isX: x, distMm: d, unsure: nearest < 1.5 || !!hit.merged };
+  }
+
+  // C30: cirkel med diameter 300 mm, avskuren nedtill (höjd 270 mm), centrerad på tavlans mitt
+  const C30_R = 150, C30_FLAT = 120;
+  function c30Hit(hit, disc, caliber) {
+    const px = disc.r / BLACK_RADIUS_MM;
+    const dx = (hit.x - disc.cx) / px, dy = (hit.y - disc.cy) / px;
+    const rb = caliber / 2, d = Math.hypot(dx, dy);
+    const inside = d - rb <= C30_R && dy - rb <= C30_FLAT;
+    const margin = Math.min(Math.abs(d - rb - C30_R), dy > 0 ? Math.abs(dy - rb - C30_FLAT) : Infinity);
+    return { hit: inside, distMm: d, unsure: margin < 2 || !!hit.merged };
+  }
+
+  function analyze(img, opts) {
+    opts = Object.assign({ caliber: 9.0, maxDim: 2000, coreRatio: 0.45 }, opts || {});
+    const G = toGray(img, opts.maxDim);
+    const disc0 = findBlackDisc(G);
+    if (!disc0) return { ok: false, reason: 'Hittade inte tavlans svarta yta.' };
+    const navy = discNavy(G, disc0);
+    const ref = refineWithRings(G, disc0, navy);
+    const disc = Object.assign({}, disc0, { cx: ref.cx, cy: ref.cy, r: ref.r });
+    const H = findHoles(G, disc, navy, opts);
+    const inv = 1 / G.scale;
+    return {
+      ok: true,
+      disc: { cx: disc.cx * inv, cy: disc.cy * inv, r: disc.r * inv },
+      hits: H.hits.map(hh => ({ x: hh.x * inv, y: hh.y * inv, merged: hh.merged })),
+      debug: { navy, rings: ref.rings, single: H.single, disc0: { cx: disc0.cx * inv, cy: disc0.cy * inv, r: disc0.r * inv } }
+    };
+  }
+
+  root.TargetScorer = { analyze, scoreHit, c30Hit, C30_R, C30_FLAT, RING_STEP_MM, BLACK_RADIUS_MM, X_RADIUS_MM };
+  if (typeof module !== 'undefined') module.exports = root.TargetScorer;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const S = window.TargetScorer;
+  const store = {
+    get(){ try { return JSON.parse(localStorage.getItem('skytte-resultat') || '{}'); } catch(e){ return {}; } },
+    set(v){ try { localStorage.setItem('skytte-resultat', JSON.stringify(v)); return true; } catch(e){ return false; } }
+  };
+  let mode = 'prec', editing = false, lag = 1, img = null, disc = null, hits = [], sel = -1, showRings = true, view = null, drag = null;
+
+  for (let i = 1; i <= 8; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Bana ' + i; $('bana').appendChild(o); }
+
+  function setLag(n){ lag = n; $('lag1').setAttribute('aria-pressed', n===1); $('lag2').setAttribute('aria-pressed', n===2); renderList(); renderScore(); }
+  function setMode(m, keep){
+    mode = m;
+    $('mPrec').setAttribute('aria-pressed', m === 'prec'); $('mC30').setAttribute('aria-pressed', m === 'c30');
+    $('subline').textContent = m === 'c30' ? 'Prototyp · C30-serie på precisionstavla, träff i svart räknas' : 'Prototyp · precisionstavla, 25 m';
+    if (!keep) $('antal').value = m === 'c30' ? '6' : '5';
+    $('col3').textContent = m === 'c30' ? 'Utanför' : '10 / X';
+    $('col4').textContent = m === 'c30' ? 'Träff' : 'Poäng';
+    renderList();
+    if (img && !keep && !editing) analyze(); else { draw(); renderScore(); }
+  }
+  $('mPrec').onclick = () => setMode('prec'); $('mC30').onclick = () => setMode('c30');
+  $('lag1').onclick = () => setLag(1); $('lag2').onclick = () => setLag(2);
+  $('bana').onchange = renderScore; $('antal').onchange = renderScore;
+  $('kaliber').onchange = () => { renderScore(); draw(); };
+  const cal = () => parseFloat($('kaliber').value);
+
+  async function loadBlob(blob){
+    let bmp;
+    try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+    catch(e){ bmp = await createImageBitmap(blob); }
+    const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    img = c; editing = false; $('result').classList.remove('hidden');
+    analyze();
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function analyze(){
+    $('spin').style.display = 'flex';
+    setTimeout(() => {
+      const data = img.getContext('2d').getImageData(0, 0, img.width, img.height);
+      const r = S.analyze(data, { caliber: cal(), maxDim: 2000, maxRadiusMm: 262 });
+      $('spin').style.display = 'none';
+      if (!r.ok) {
+        disc = { cx: img.width/2, cy: img.height/2, r: Math.min(img.width, img.height) * 0.4 };
+        hits = [];
+        $('msg').innerHTML = '';
+        const w = document.createElement('div'); w.className = 'warn';
+        w.textContent = 'Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.';
+        $('msg').appendChild(w);
+      } else { disc = r.disc; hits = r.hits.map(h => ({ x: h.x, y: h.y, merged: h.merged })); }
+      sel = -1; draw(); renderScore();
+    }, 30);
+  }
+  $('cam').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
+  $('pick').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
+  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = async () => {
+    const res = await fetch(b.dataset.ex); loadBlob(await res.blob());
+    $('antal').value = mode === 'c30' ? '6' : ({ 'exempel1.jpg': '15', 'exempel4.jpg': '15' }[b.dataset.ex] || '5');
+  });
+
+  // ---------- Rita ----------
+  function draw(){
+    if (!img || !disc) return;
+    const cv = $('cv'), dpr = window.devicePixelRatio || 1;
+    const W = $('stage').clientWidth;
+    let half = disc.r * (mode === 'c30' ? 1.62 : 1.12);
+    hits.forEach(h => { half = Math.max(half, Math.hypot(h.x - disc.cx, h.y - disc.cy) + disc.r * 0.15); });
+    half = Math.min(half, disc.r * 2.7);
+    view = { x0: disc.cx - half, y0: disc.cy - half, size: half * 2 };
+    cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
+    const k = cv.width / view.size;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#E4E1D6'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, view.x0, view.y0, view.size, view.size, 0, 0, cv.width, cv.height);
+    const px = disc.r / 100;
+    const cx = (disc.cx - view.x0) * k, cy = (disc.cy - view.y0) * k;
+    if (showRings) {
+      ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = 'rgba(80,220,120,.9)';
+      for (const mm of [12.5, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250]) { ctx.beginPath(); ctx.arc(cx, cy, mm * px * k, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    if (mode === 'c30') {
+      const R = S.C30_R * px * k, a = Math.asin(S.C30_FLAT / S.C30_R);
+      ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI - a, 2 * Math.PI + a); ctx.closePath();
+      ctx.lineWidth = 3 * dpr; ctx.setLineDash([10 * dpr, 6 * dpr]); ctx.strokeStyle = '#3B82F6'; ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = `700 ${12 * dpr}px Inter, sans-serif`; ctx.fillStyle = '#3B82F6'; ctx.fillText('C30', cx - 12 * dpr, Math.max(14 * dpr, cy - R + 18 * dpr));
+    }
+    hits.forEach((h, i) => {
+      const s = evalHit(h);
+      const hx = (h.x - view.x0) * k, hy = (h.y - view.y0) * k, hr = Math.max(cal() / 2 * px * k, 6 * dpr);
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+      ctx.lineWidth = (i === sel ? 4 : 2.5) * dpr;
+      ctx.strokeStyle = i === sel ? '#FFFFFF' : mode === 'c30' ? (s.hit ? '#34C759' : '#FF453A') : (s.unsure ? '#FFC067' : '#F2A33A');
+      ctx.stroke();
+      if (s.unsure && i !== sel) { ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.beginPath(); ctx.arc(hx, hy, hr + 5 * dpr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+      const label = mode === 'c30' ? (s.hit ? '' : 'Miss') : s.isX ? 'X' : s.score === 0 ? 'Miss' : String(s.score);
+      if (!label) return;
+      ctx.font = `700 ${13 * dpr}px Inter, sans-serif`;
+      const tw = ctx.measureText(label).width + 8 * dpr, tx = hx + hr + 3 * dpr, ty = hy - hr - 16 * dpr;
+      ctx.fillStyle = 'rgba(20,22,28,.85)'; ctx.fillRect(tx, ty, tw, 17 * dpr);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillText(label, tx + 4 * dpr, ty + 13 * dpr);
+    });
+  }
+  window.addEventListener('resize', draw);
+
+  // ---------- Poäng ----------
+  function evalHit(h){ return mode === 'c30' ? S.c30Hit(h, disc, cal()) : S.scoreHit(h, disc, cal()); }
+  function current(){
+    const sc = hits.map(evalHit);
+    return { sc, inside: sc.filter(s => s.hit).length, total: sc.reduce((a, s) => a + s.score, 0), tens: sc.filter(s => s.score === 10).length, xs: sc.filter(s => s.isX).length, unsure: sc.filter(s => s.unsure).length };
+  }
+  function renderScore(){
+    $('where').textContent = (mode === 'c30' ? 'C30 · ' : '') + 'BANA ' + $('bana').value + ' · SKJUTLAG ' + lag;
+    if (!disc) return;
+    const c = current();
+    const exp0 = parseInt($('antal').value, 10);
+    $('sum').textContent = mode === 'c30' ? c.inside + '/' + exp0 : c.total;
+    $('chips').innerHTML = '';
+    (mode === 'c30' ? [[hits.length, 'skott hittade'], [hits.length - c.inside, 'utanför']] : [[hits.length, 'träffar'], [c.tens, '× 10'], [c.xs, '× X']]).forEach(([n, t]) => {
+      const d = document.createElement('span'); d.className = 'chip'; d.innerHTML = '<strong>' + n + '</strong> ' + t; $('chips').appendChild(d);
+    });
+    const exp = parseInt($('antal').value, 10);
+    const msgs = [];
+    if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där en träff saknas.' : 'Ta bort felaktiga träffar.'}`]);
+    if (c.unsure) msgs.push(['warn', `${c.unsure} träff${c.unsure > 1 ? 'ar' : ''} med streckad ring ligger nära ${mode === 'c30' ? 'C30-figurens kant' : 'en linje'} eller i ett dubbelhål. Kontrollera ${c.unsure > 1 ? 'dem' : 'den'}.`]);
+    if (!msgs.length) msgs.push(['ok', 'Allt ser rimligt ut.']);
+    $('msg').innerHTML = '';
+    msgs.forEach(([cls, t]) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; $('msg').appendChild(d); });
+    $('shots').innerHTML = '';
+    const order = mode === 'c30' ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0));
+    c.sc.map((s, i) => ({ s, i })).sort((a, b) => order(b.s) - order(a.s)).forEach(({ s }) => {
+      const d = document.createElement('span'); d.className = 'shot' + (s.unsure ? ' u' : '');
+      d.textContent = mode === 'c30' ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : s.score; $('shots').appendChild(d);
+    });
+    $('del').disabled = sel < 0;
+  }
+
+  // ---------- Peka, lägg till, flytta ----------
+  function toImg(e){
+    const r = $('cv').getBoundingClientRect();
+    return { x: view.x0 + (e.clientX - r.left) / r.width * view.size, y: view.y0 + (e.clientY - r.top) / r.height * view.size, scale: view.size / r.width };
+  }
+  $('cv').addEventListener('pointerdown', e => {
+    if (!view) return;
+    const p = toImg(e);
+    const hitR = Math.max(cal() / 2 * disc.r / 100, 14 * p.scale);
+    let best = -1, bd = Infinity;
+    hits.forEach((h, i) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < hitR * 1.6 && d < bd) { bd = d; best = i; } });
+    if (best >= 0) { sel = best; drag = { i: best, sx: e.clientX, sy: e.clientY, moved: false }; $('cv').setPointerCapture(e.pointerId); }
+    else { hits.push({ x: p.x, y: p.y, manual: true }); sel = hits.length - 1; }
+    draw(); renderScore();
+  });
+  $('cv').addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) drag.moved = true;
+    if (drag.moved) { const p = toImg(e); hits[drag.i].x = p.x; hits[drag.i].y = p.y; hits[drag.i].merged = 0; draw(); renderScore(); }
+  });
+  $('cv').addEventListener('pointerup', () => { drag = null; });
+  $('del').onclick = () => { if (sel >= 0) { hits.splice(sel, 1); sel = -1; draw(); renderScore(); } };
+  $('rings').onclick = () => { showRings = !showRings; $('rings').textContent = showRings ? 'Dölj ringar' : 'Visa ringar'; draw(); };
+  $('redo').onclick = () => { if (img) analyze(); };
+  document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+    if (!disc) return; const mm = disc.r / 100;
+    ({ u: () => disc.cy -= 0.5 * mm, d: () => disc.cy += 0.5 * mm, l: () => disc.cx -= 0.5 * mm, r: () => disc.cx += 0.5 * mm, big: () => disc.r *= 1.005, small: () => disc.r /= 1.005 })[b.dataset.n]();
+    draw(); renderScore();
+  });
+
+  // ---------- Spara och lista ----------
+  $('save').onclick = () => {
+    if (!disc) return;
+    const c = current(), all = store.get(), key = storeKey();
+    all[key] = all[key] || {};
+    // Spara en beskuren bild av tavlan så att resultatet kan öppnas och rättas senare
+    const half = view.size / 2, x0 = disc.cx - half, y0 = disc.cy - half, side = half * 2;
+    const out = 1000, f = out / side, crop = document.createElement('canvas');
+    crop.width = out; crop.height = out;
+    const cx2 = crop.getContext('2d'); cx2.fillStyle = '#E4E1D6'; cx2.fillRect(0, 0, out, out);
+    cx2.drawImage(img, x0, y0, side, side, 0, 0, out, out);
+    const rec = { mode, inside: c.inside, expected: parseInt($('antal').value, 10), total: c.total, n: hits.length, tens: c.tens, xs: c.xs, at: Date.now(), cal: $('kaliber').value,
+      disc: { cx: (disc.cx - x0) * f, cy: (disc.cy - y0) * f, r: disc.r * f },
+      hits: hits.map(h => ({ x: (h.x - x0) * f, y: (h.y - y0) * f })),
+      img: crop.toDataURL('image/jpeg', 0.8) };
+    all[key][$('bana').value] = rec;
+    if (!store.set(all)) { delete rec.img; store.set(all); }
+    renderList();
+    $('save').textContent = 'Sparat ✓';
+    setTimeout(() => { $('save').textContent = 'Spara resultat'; }, 1500);
+    const b = $('bana'); if (!editing && +b.value < 8) b.value = +b.value + 1;
+    setTimeout(() => { img = null; disc = null; hits = []; sel = -1; $('result').classList.add('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 700);
+  };
+  function renderList(){
+    const rows = (store.get()[storeKey()]) || {};
+    $('listTitle').textContent = (mode === 'c30' ? 'C30 · ' : 'Precision · ') + 'Skjutlag ' + lag;
+    $('list').innerHTML = '';
+    let done = 0;
+    for (let i = 1; i <= 8; i++) {
+      const r = rows[i]; if (r) done++;
+      const tr = document.createElement('tr');
+      const c3 = !r ? '–' : mode === 'c30' ? (r.n - r.inside) : r.tens + ' / ' + r.xs;
+      const c4 = !r ? '–' : mode === 'c30' ? r.inside + '/' + r.expected : r.total;
+      tr.innerHTML = `<td>Bana ${i}</td><td>${r ? r.n : '–'}</td><td>${c3}</td><td class="s">${c4}</td><td style="text-align:right"></td>`;
+      if (r) {
+        const b = document.createElement('button'); b.className = 'edit'; b.textContent = 'Ändra';
+        b.setAttribute('aria-label', 'Ändra bana ' + i);
+        b.onclick = () => openSaved(i, r);
+        tr.lastElementChild.appendChild(b);
+      }
+      $('list').appendChild(tr);
+    }
+    $('listCount').textContent = done + ' av 8 klara';
+  }
+  function storeKey(){ return 'lag' + lag + (mode === 'c30' ? '-c30' : ''); }
+  function openSaved(bana, r){
+    $('bana').value = bana;
+    if (r.expected) $('antal').value = String(r.expected);
+    if (r.cal) { const o = [...$('kaliber').options].find(o => parseFloat(o.value) === parseFloat(r.cal)); if (o) $('kaliber').value = o.value; }
+    if (!r.img) {
+      $('result').classList.remove('hidden');
+      img = null; disc = null; hits = [];
+      $('msg').innerHTML = '<div class="warn">Bilden för den här banan sparades inte (minnet var fullt). Skanna tavlan igen.</div>';
+      return;
+    }
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+      c.getContext('2d').drawImage(im, 0, 0);
+      img = c; editing = true; disc = Object.assign({}, r.disc); hits = r.hits.map(h => ({ x: h.x, y: h.y })); sel = -1;
+      $('result').classList.remove('hidden');
+      draw(); renderScore();
+      $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    im.src = r.img;
+  }
+  renderList();
+})();
+</script>
+</body>
+</html>
