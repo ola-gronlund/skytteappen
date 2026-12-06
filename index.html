@@ -105,6 +105,7 @@ tr.click:hover td{background:#FBFAF7}
     <div>
       <label class="f" for="kaliber">Kaliber</label>
       <select id="kaliber">
+        <option value="auto">Automatisk</option>
         <option value="5.6">.22</option>
         <option value="7.8">.32</option>
         <option value="9.0">9 mm</option>
@@ -485,7 +486,9 @@ tr.click:hover td{background:#FBFAF7}
         hits.push({ x: c.x + Math.cos(c.ang) * t, y: c.y + Math.sin(c.ang) * t, merged: k });
       }
     }
-    return { hits, single: single / mm2, comps: cand.length };
+    const rc = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.coreN).sort((a, b) => a - b);
+    const coreMm2 = rc.length ? rc[Math.floor(rc.length / 2)] / mm2 : 0;
+    return { hits, single: single / mm2, coreMm2, nRound: rc.length, comps: cand.length };
   }
 
   // ---------- 3. Poäng ----------
@@ -527,7 +530,7 @@ tr.click:hover td{background:#FBFAF7}
       ok: true,
       disc: { cx: disc.cx * inv, cy: disc.cy * inv, r: disc.r * inv },
       hits: H.hits.map(hh => ({ x: hh.x * inv, y: hh.y * inv, merged: hh.merged })),
-      debug: { navy, rings: ref.rings, single: H.single, disc0: { cx: disc0.cx * inv, cy: disc0.cy * inv, r: disc0.r * inv } }
+      holeDiamMm: H.nRound ? 2 * Math.sqrt(H.coreMm2 / Math.PI) : 0, nRound: H.nRound, debug: { navy, rings: ref.rings, single: H.single, disc0: { cx: disc0.cx * inv, cy: disc0.cy * inv, r: disc0.r * inv } }
     };
   }
 
@@ -552,7 +555,13 @@ tr.click:hover td{background:#FBFAF7}
   let typ = 'p5', del = 0, lag = 1, editing = false;
   let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
   const isC30 = () => TYPES[typ].c30;
-  const cal = () => parseFloat($('kaliber').value);
+  let detCal = null, recCal = null;
+  const CAL_NAMES = { '5.6': '.22', '7.8': '.32', '9': '9 mm', '9.1': '.38 / .357', '10.9': '.44', '11.5': '.45' };
+  const calName = v => CAL_NAMES[String(parseFloat(v))] || (v + ' mm');
+  const autoCal = () => $('kaliber').value === 'auto';
+  const cal = () => autoCal() ? (recCal || detCal || 5.6) : parseFloat($('kaliber').value);
+  // Bedöm kaliber från hålens mörka kärna: .22 ger runt 3,5–4 mm, 9 mm betydligt större
+  const guessCal = d => d > 0 ? (d < 5.0 ? 5.6 : 9.0) : null;
   const expected = () => TYPES[typ].shots;
 
   for (let i = 1; i <= 8; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Bana ' + i; $('bana').appendChild(o); }
@@ -579,7 +588,7 @@ tr.click:hover td{background:#FBFAF7}
   $('bana').onchange = () => { if (img && !editing) { loadPrev(); draw(); } renderScore(); };
   $('kaliber').onchange = () => { renderScore(); draw(); };
 
-  function closeResult(){ img = null; disc = null; hits = []; prev = []; sel = -1; editing = false; $('result').classList.add('hidden'); }
+  function closeResult(){ recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = false; $('result').classList.add('hidden'); }
 
   // ---------- Lagring ----------
   const key = () => 'lag' + lag + '-' + typ;
@@ -615,7 +624,9 @@ tr.click:hover td{background:#FBFAF7}
     $('spin').style.display = 'flex';
     setTimeout(() => {
       const data = img.getContext('2d').getImageData(0, 0, img.width, img.height);
-      const r = S.analyze(data, { caliber: cal(), maxDim: 2000, maxRadiusMm: 262 });
+      recCal = null;
+      const r = S.analyze(data, { caliber: autoCal() ? 9.0 : cal(), maxDim: 2000, maxRadiusMm: 262 });
+      if (r.ok && autoCal()) detCal = guessCal(r.nRound >= 2 ? r.holeDiamMm : 0) || detCal || 5.6;
       $('spin').style.display = 'none';
       loadPrev();
       if (!r.ok) {
@@ -708,6 +719,7 @@ tr.click:hover td{background:#FBFAF7}
       const r = rowFor($('bana').value), others = r && r.series ? r.series.reduce((a, s, i) => a + (s && i !== del ? s.total : 0), 0) : 0;
       chips.push([others + c.total, 'totalt']);
     }
+    if (autoCal()) chips.push([calName(cal()), editing ? 'sparad' : 'bedömd']);
     chips.forEach(([n, t]) => { const d = document.createElement('span'); d.className = 'chip'; d.innerHTML = '<strong>' + n + '</strong> ' + t; $('chips').appendChild(d); });
     const msgs = [];
     if (typ === 'p15' && del > 0 && !prev.length) msgs.push(['warn', `Serie ${del} är inte sparad för den här banan, så appen kan inte skilja gamla hål från nya.`]);
@@ -765,7 +777,7 @@ tr.click:hover td{background:#FBFAF7}
     crop.width = out; crop.height = out;
     const g = crop.getContext('2d'); g.fillStyle = '#E4E1D6'; g.fillRect(0, 0, out, out);
     g.drawImage(img, x0, y0, side, side, 0, 0, out, out);
-    const rec = { inside: c.inside, expected: expected(), total: c.total, n: hits.length, tens: c.tens, xs: c.xs, at: Date.now(), cal: $('kaliber').value,
+    const rec = { inside: c.inside, expected: expected(), total: c.total, n: hits.length, tens: c.tens, xs: c.xs, at: Date.now(), cal: String(cal()),
       disc: { cx: (disc.cx - x0) * f, cy: (disc.cy - y0) * f, r: disc.r * f },
       hits: hits.map(h => ({ x: (h.x - x0) * f, y: (h.y - y0) * f })),
       img: crop.toDataURL('image/jpeg', 0.75) };
@@ -910,7 +922,8 @@ tr.click:hover td{background:#FBFAF7}
   function openSaved(bana, r, s){
     $('bana').value = bana;
     if (typeof s === 'number') { del = s; document.querySelectorAll('#delserie button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === s)); }
-    if (r.cal) { const o = [...$('kaliber').options].find(o => parseFloat(o.value) === parseFloat(r.cal)); if (o) $('kaliber').value = o.value; }
+    recCal = r.cal ? parseFloat(r.cal) : null;
+    if (!autoCal() && r.cal) { const o = [...$('kaliber').options].find(o => parseFloat(o.value) === parseFloat(r.cal)); if (o) $('kaliber').value = o.value; }
     if (!r.img) {
       $('result').classList.remove('hidden'); img = null; disc = null; hits = [];
       $('msg').innerHTML = '<div class="warn">Bilden för den här tavlan sparades inte eftersom minnet var fullt. Skanna tavlan igen.</div>';
