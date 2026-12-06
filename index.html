@@ -116,6 +116,21 @@ tr.click:hover td{background:#FBFAF7}
 .lc.empty{background:transparent;border:1px dashed #3A3E4A;color:#9AA0AD}
 .serie .warn{margin-top:12px}
 .btn:disabled{opacity:.45}
+#camView{position:fixed;inset:0;background:#000;z-index:20}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.camtop{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 12px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cambtn{width:44px;height:44px;border-radius:22px;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:18px}
+.campill{padding:8px 12px;border-radius:16px;background:rgba(0,0,0,.55);color:#fff;font:700 15px 'Barlow Semi Condensed',sans-serif}
+.campill.dim{font:500 12px Inter,sans-serif;color:#C9CDD6}
+.cambottom{position:absolute;left:0;right:0;bottom:0;padding:12px 16px max(20px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.7))}
+.cammsg{color:#fff;font-size:16px;font-weight:600;text-align:center;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.55)}
+.cammsg.ok{background:rgba(29,107,58,.85)}
+.camrow{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.camauto{color:#fff;font-size:14px;display:flex;gap:8px;align-items:center}
+.camauto input{width:20px;height:20px}
+.camshot{width:72px;height:72px;border-radius:36px;border:4px solid #fff;background:transparent;padding:5px}
+.camshot span{display:block;width:100%;height:100%;border-radius:50%;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -165,8 +180,14 @@ tr.click:hover td{background:#FBFAF7}
         </select>
       </div>
     </div>
+    <div class="row" id="vidRow">
+      <button class="btn primary" id="vidBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="M16 10l5-3v10l-5-3z"></path></svg>
+        Skanna med video
+      </button>
+    </div>
     <div class="row" id="scanBtns">
-      <label class="btn primary" for="cam">
+      <label class="btn" for="cam">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3"></circle></svg>
         Fotografera
       </label>
@@ -264,6 +285,23 @@ tr.click:hover td{background:#FBFAF7}
     <button class="btn small" id="nyttPass">Avsluta passet och börja ett nytt</button>
   </div>
 </main>
+
+<div id="camView" class="hidden" role="dialog" aria-modal="true" aria-label="Skanna med video">
+  <video id="vid" playsinline muted autoplay></video>
+  <canvas id="guide" aria-hidden="true"></canvas>
+  <div class="camtop">
+    <button class="cambtn" id="camClose" aria-label="Stäng kameran">✕</button>
+    <span id="camLane" class="campill">Bana 1</span>
+    <span id="camRes" class="campill dim"></span>
+  </div>
+  <div class="cambottom">
+    <div id="camMsg" class="cammsg">Startar kameran…</div>
+    <div class="camrow">
+      <label class="camauto"><input type="checkbox" id="camAuto" checked> Ta bild automatiskt</label>
+      <button class="camshot" id="camShot" aria-label="Ta bild nu"><span></span></button>
+    </div>
+  </div>
+</div>
 
 <div id="detail" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dTitle" style="position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10">
   <div style="max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom))">
@@ -643,7 +681,33 @@ tr.click:hover td{background:#FBFAF7}
     };
   }
 
-  root.TargetScorer = { analyze, scoreHit, c30Hit, C30_R, C30_FLAT, RING_STEP_MM, BLACK_RADIUS_MM, X_RADIUS_MM };
+  // Snabb kontroll för videoflödet: hitta bara den svarta ytan i en liten bild, och mät skärpan
+  function quickDisc(img, maxDim) {
+    const G = toGray(img, maxDim || 360);
+    const d = findBlackDisc(G);
+    if (!d) return null;
+    const { g, w, h } = G;
+    // Skärpa: variansen av Laplace-filtret inom den svarta ytan
+    let sum = 0, sum2 = 0, n = 0;
+    const r = d.r * 0.9;
+    for (let y = Math.max(1, Math.floor(d.cy - r)); y < Math.min(h - 1, d.cy + r); y++)
+      for (let x = Math.max(1, Math.floor(d.cx - r)); x < Math.min(w - 1, d.cx + r); x++) {
+        const i = y * w + x;
+        const lap = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+        sum += lap; sum2 += lap * lap; n++;
+      }
+    const sharp = n ? sum2 / n - (sum / n) * (sum / n) : 0;
+    const inv = 1 / G.scale;
+    return { cx: d.cx * inv, cy: d.cy * inv, r: d.r * inv, support: d.support, sharp, w: img.width, h: img.height };
+  }
+  function sharpness(img, maxDim) {
+    const G = toGray(img, maxDim || 600), { g, w, h } = G;
+    let sum = 0, sum2 = 0, n = 0;
+    for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) { const i = y * w + x; const l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]; sum += l; sum2 += l * l; n++; }
+    return sum2 / n - (sum / n) * (sum / n);
+  }
+
+  root.TargetScorer = { quickDisc, sharpness, analyze, scoreHit, c30Hit, C30_R, C30_FLAT, RING_STEP_MM, BLACK_RADIUS_MM, X_RADIUS_MM };
   if (typeof module !== 'undefined') module.exports = root.TargetScorer;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -709,7 +773,7 @@ tr.click:hover td{background:#FBFAF7}
     $('passLine').textContent = 'Träningspass · ' + fmtDate(pass.start);
     [1, 2].forEach(l => { const ss = pass.lag[l]; $('lag' + l + 's').textContent = ss.length ? 'serie ' + ss.length : 'ingen serie'; $('lag' + l).setAttribute('aria-pressed', l === lag); });
     const s = cur();
-    $('scanFields').classList.toggle('hidden', !s); $('scanBtns').classList.toggle('hidden', !s);
+    $('scanFields').classList.toggle('hidden', !s); $('scanBtns').classList.toggle('hidden', !s); $('vidRow').classList.toggle('hidden', !s);
     $('delserie').classList.toggle('hidden', !s || s.typ !== 'p15');
     if (!s) {
       $('serieTitle').textContent = 'Ingen serie startad'; $('prog').innerHTML = ''; $('progText').textContent = 'Starta skjutlagets första serie med knappen nedan.';
@@ -854,8 +918,8 @@ tr.click:hover td{background:#FBFAF7}
       sel = -1; draw(); renderScore(r.ok ? null : 'Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.');
     }, 30);
   }
-  $('cam').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
-  $('pick').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
+  $('cam').onchange = e => { fromVideo = false; if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
+  $('pick').onchange = e => { fromVideo = false; if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
 
   // ---------- Rita ----------
   function draw(){
@@ -1028,6 +1092,8 @@ tr.click:hover td{background:#FBFAF7}
       }
       renderSerie(); renderList();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Svep: efter sparad bana öppnas kameran igen för nästa bana
+      if (fromVideo && !wasEditing && cur() && nextLane(cur())) openCam(); else fromVideo = false;
     }, 500);
   };
 
@@ -1197,6 +1263,88 @@ tr.click:hover td{background:#FBFAF7}
     });
   }
   function alertBox(t){ $('result').classList.remove('hidden'); img = null; disc = null; hits = []; $('msg').innerHTML = ''; const d = document.createElement('div'); d.className = 'warn'; d.textContent = t; $('msg').appendChild(d); }
+
+  // ---------- Skanna med video ----------
+  // Videon används för att sikta. När tavlan är hittad, stor nog och stilla tas några bilder
+  // i full videoupplösning, och den skarpaste analyseras som en vanlig bild.
+  let stream = null, timer = null, history = [], capturing = false, fromVideo = false;
+  const small = document.createElement('canvas');
+  function camMsg(t, ok){ $('camMsg').textContent = t; $('camMsg').classList.toggle('ok', !!ok); }
+  async function openCam(){
+    if (!cur()) return;
+    $('camLane').textContent = 'Bana ' + $('bana').value + (nameOf(lag, $('bana').value) ? ' · ' + nameOf(lag, $('bana').value) : '') + ' · serie ' + cur().nr + (cur().typ === 'p15' ? ' del ' + (del + 1) : '');
+    $('camView').classList.remove('hidden'); camMsg('Startar kameran…'); history = []; capturing = false;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
+      const v = $('vid'); v.srcObject = stream; await v.play();
+      $('camRes').textContent = v.videoWidth + ' × ' + v.videoHeight;
+      timer = setInterval(tick, 300);
+    } catch(e) {
+      camMsg('Kameran gick inte att starta. Tillåt kameran för sidan, eller använd Fotografera.');
+    }
+  }
+  function closeCam(){
+    clearInterval(timer); timer = null;
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    $('camView').classList.add('hidden');
+    const g = $('guide'); g.getContext('2d').clearRect(0, 0, g.width, g.height);
+  }
+  function drawGuide(q, vw, vh, good){
+    const g = $('guide'), rect = $('vid').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    g.width = rect.width * dpr; g.height = rect.height * dpr;
+    const ctx = g.getContext('2d'); ctx.clearRect(0, 0, g.width, g.height);
+    // videon visas med object-fit: cover
+    const s = Math.max(g.width / vw, g.height / vh), ox = (g.width - vw * s) / 2, oy = (g.height - vh * s) / 2;
+    ctx.lineWidth = 4 * dpr; ctx.setLineDash(good ? [] : [12 * dpr, 8 * dpr]);
+    if (q) { ctx.strokeStyle = good ? '#34C759' : '#F2A33A'; ctx.beginPath(); ctx.arc(ox + q.cx * s, oy + q.cy * s, q.r * s, 0, Math.PI * 2); ctx.stroke(); }
+    else { ctx.strokeStyle = 'rgba(255,255,255,.7)'; const R = Math.min(g.width, g.height) * 0.38; ctx.beginPath(); ctx.arc(g.width / 2, g.height / 2, R, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  function tick(){
+    const v = $('vid'); if (!v.videoWidth || capturing) return;
+    const vw = v.videoWidth, vh = v.videoHeight, sc = 360 / Math.max(vw, vh);
+    small.width = Math.round(vw * sc); small.height = Math.round(vh * sc);
+    const sx = small.getContext('2d', { willReadFrequently: true }); sx.drawImage(v, 0, 0, small.width, small.height);
+    const q0 = S.quickDisc(sx.getImageData(0, 0, small.width, small.height), 360);
+    const q = q0 && q0.support > 0.35 ? { cx: q0.cx / sc, cy: q0.cy / sc, r: q0.r / sc, sharp: q0.sharp } : null;
+    if (!q) { history = []; drawGuide(null, vw, vh, false); camMsg('Rikta mot tavlan så att hela den svarta ytan syns.'); return; }
+    // Upplösning: den svarta ytan (200 mm) bör vara minst ca 600 px bred i full video för att hålen ska synas
+    const diam = 2 * q.r, minDim = Math.min(vw, vh);
+    const inside = q.cx - q.r > -0.05 * vw && q.cx + q.r < 1.05 * vw && q.cy - q.r > -0.05 * vh && q.cy + q.r < 1.05 * vh;
+    history.push(q); if (history.length > 4) history.shift();
+    const steady = history.length >= 3 && history.every(h => Math.hypot(h.cx - q.cx, h.cy - q.cy) < q.r * 0.04 && Math.abs(h.r - q.r) < q.r * 0.04);
+    let msg, good = false;
+    if (diam < minDim * 0.45 || diam < 600) msg = 'Gå närmare. Den svarta ytan ska fylla ungefär halva bilden.';
+    else if (!inside) msg = 'Flytta mobilen så att hela den svarta ytan syns.';
+    else if (!steady) msg = 'Håll still…';
+    else { good = true; msg = 'Bra! Tar bild…'; }
+    drawGuide(q, vw, vh, good); camMsg(msg, good);
+    if (good && $('camAuto').checked) capture();
+  }
+  async function capture(){
+    if (capturing) return; capturing = true;
+    const v = $('vid'); if (!v.videoWidth) { capturing = false; return; }
+    camMsg('Tar bild…', true);
+    const frames = [];
+    for (let i = 0; i < 4; i++) {
+      const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+      c.getContext('2d').drawImage(v, 0, 0);
+      const t = document.createElement('canvas'), k = 600 / Math.max(c.width, c.height); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
+      t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+      frames.push({ c, s: S.sharpness(t.getContext('2d').getImageData(0, 0, t.width, t.height), 600) });
+      await new Promise(r => setTimeout(r, 110));
+    }
+    frames.sort((a, b) => b.s - a.s);
+    if (navigator.vibrate) { try { navigator.vibrate(60); } catch(e){} }
+    closeCam(); fromVideo = true;
+    const c = frames[0].c, s = Math.min(1, 2000 / Math.max(c.width, c.height));
+    const out = document.createElement('canvas'); out.width = Math.round(c.width * s); out.height = Math.round(c.height * s);
+    out.getContext('2d').drawImage(c, 0, 0, out.width, out.height);
+    img = out; editing = null; $('result').classList.remove('hidden');
+    analyze(); $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('vidBtn').onclick = openCam;
+  $('camClose').onclick = () => { fromVideo = false; closeCam(); };
+  $('camShot').onclick = () => capture();
 
   setLag(1);
   // Spara appen i telefonen så att den startar även utan nät
