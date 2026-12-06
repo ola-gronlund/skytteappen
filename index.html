@@ -482,7 +482,8 @@ tr.click:hover td{background:#FBFAF7}
       const kA = Math.max(1, Math.round(c.n / single));
       let k = Math.min(kE, Math.max(kA, kE > 1 ? 2 : 1));
       // Ett stort, runt hål kan vara flera skott i samma hål: jämför den mörka kärnan med ett enskilt hål
-      if (singleCore) { const kC = Math.round(c.coreN / singleCore); if (kC >= 2) k = Math.max(k, Math.min(4, kC)); }
+      // Överlappande hål river upp mer papper än enskilda, så kärnan växer snabbare än antalet skott: räkna med roten ur förhållandet
+      if (singleCore) { const kC = Math.round(Math.sqrt(c.coreN / singleCore)); if (kC >= 2) k = Math.max(k, Math.min(4, kC)); }
       if (k === 1) { hits.push({ x: c.x, y: c.y }); continue; }
       // Dela upp hålet med k-means på kärnans pixlar, startat längs huvudaxeln
       const half = Math.sqrt(c.l1) * 1.1, cs = [];
