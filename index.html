@@ -517,7 +517,7 @@ tr.click:hover td{background:#FBFAF7}
     // Osäker om hålkanten ligger nära en ringlinje
     let nearest = Infinity;
     for (let r = X_RADIUS_MM; r <= 250; r += (r === X_RADIUS_MM ? 12.5 : 25)) nearest = Math.min(nearest, Math.abs(e - r));
-    return { score, isX: x, distMm: d, unsure: nearest < 1.5 || !!hit.merged };
+    return { score, isX: x, distMm: d, unsure: !!hit.merged };
   }
 
   // C30: cirkel med diameter 300 mm, avskuren nedtill (höjd 270 mm), centrerad på tavlans mitt
@@ -528,7 +528,7 @@ tr.click:hover td{background:#FBFAF7}
     const rb = caliber / 2, d = Math.hypot(dx, dy);
     const inside = d - rb <= C30_R && dy - rb <= C30_FLAT;
     const margin = Math.min(Math.abs(d - rb - C30_R), dy > 0 ? Math.abs(dy - rb - C30_FLAT) : Infinity);
-    return { hit: inside, distMm: d, unsure: margin < 2 || !!hit.merged };
+    return { hit: inside, distMm: d, unsure: !!hit.merged };
   }
 
   function analyze(img, opts) {
@@ -740,7 +740,7 @@ tr.click:hover td{background:#FBFAF7}
     const msgs = [];
     if (typ === 'p15' && del > 0 && !prev.length) msgs.push(['warn', `Serie ${del} är inte sparad för den här banan, så appen kan inte skilja gamla hål från nya.`]);
     if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} ${typ === 'p15' && prev.length ? 'nya ' : ''}skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där ett skott saknas.' : 'Ta bort felaktiga träffar.'}`]);
-    if (c.unsure) msgs.push(['warn', `${c.unsure} träff${c.unsure > 1 ? 'ar' : ''} med streckad ring ligger nära ${isC30() ? 'C30-figurens kant' : 'en linje'} eller i ett dubbelhål. Kontrollera ${c.unsure > 1 ? 'dem' : 'den'}.`]);
+    if (c.unsure) msgs.push(['warn', `${c.unsure} skott med streckad ring sitter i samma hål. Kontrollera att antalet skott stämmer.`]);
     if (!msgs.length) msgs.push(['ok', 'Allt ser rimligt ut.']);
     $('msg').innerHTML = '';
     msgs.forEach(([cls, t]) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; $('msg').appendChild(d); });
