@@ -65,15 +65,27 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
 </style>
 </head>
 <body>
+<body>
 <main>
   <h1>Skanna tavla</h1>
-  <p class="sub" id="subline">Prototyp · precisionstavla, 25 m</p>
+  <p class="sub" id="subline">Precision, 5 skott · poäng per skott</p>
 
-  <div class="seg" role="group" aria-label="Skjutform" style="margin-bottom:8px">
-    <button id="mPrec" aria-pressed="true">Precision</button>
-    <button id="mC30" aria-pressed="false">C30 (träff/miss)</button>
+  <div>
+    <label class="f" for="typ">Serie</label>
+    <select id="typ">
+      <option value="p5">Precision, 5 skott</option>
+      <option value="c30">Snabbserie C30, 6 skott</option>
+      <option value="p15">15-skottsserie (3 × 5 skott)</option>
+    </select>
   </div>
-  <div class="seg" role="group" aria-label="Skjutlag">
+
+  <div class="seg hidden" role="group" aria-label="Delserie" id="delserie" style="margin-top:10px;grid-template-columns:repeat(3,minmax(0,1fr))">
+    <button data-s="0" aria-pressed="true">Serie 1</button>
+    <button data-s="1" aria-pressed="false">Serie 2</button>
+    <button data-s="2" aria-pressed="false">Serie 3</button>
+  </div>
+
+  <div class="seg" role="group" aria-label="Skjutlag" style="margin-top:10px">
     <button id="lag1" aria-pressed="true">Skjutlag 1</button>
     <button id="lag2" aria-pressed="false">Skjutlag 2</button>
   </div>
@@ -94,15 +106,6 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
         <option value="11.5">.45</option>
       </select>
     </div>
-    <div>
-      <label class="f" for="antal">Antal skott</label>
-      <select id="antal">
-        <option value="5">5</option>
-        <option value="6">6</option>
-        <option value="10">10</option>
-        <option value="15">15</option>
-      </select>
-    </div>
   </div>
 
   <div class="row">
@@ -114,12 +117,6 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
   </div>
   <input id="cam" class="hidden" type="file" accept="image/*" capture="environment">
   <input id="pick" class="hidden" type="file" accept="image/*">
-  <div class="examples">Testa:
-    <button data-ex="exempel1.jpg">15 skott</button>
-    <button data-ex="exempel2.jpg">5 skott</button>
-    <button data-ex="exempel3.jpg">Lappad</button>
-    <button data-ex="exempel4.jpg">Med sexa</button>
-  </div>
 
   <section id="result" class="card hidden" aria-live="polite">
     <div class="total">
@@ -134,7 +131,7 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
       <canvas id="cv" aria-label="Tavlan med markerade träffar" role="img"></canvas>
       <div class="spin" id="spin">Analyserar…</div>
     </div>
-    <p class="hint">Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den.</p>
+    <p class="hint" id="hint">Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den.</p>
     <div class="tools">
       <button class="btn small" id="del" disabled>Ta bort</button>
       <button class="btn small" id="rings">Dölj ringar</button>
@@ -154,15 +151,15 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
   </section>
 
   <section class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <h2 id="listTitle">Skjutlag 1</h2>
       <span style="font-size:13px;color:var(--muted)" id="listCount"></span>
     </div>
     <table>
-      <thead><tr><th>Bana</th><th>Skott</th><th id="col3">10 / X</th><th style="text-align:right" id="col4">Poäng</th><th><span class="hidden">Ändra</span></th></tr></thead>
+      <thead id="listHead"></thead>
       <tbody id="list"></tbody>
     </table>
-    <p class="hint">Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.</p>
+    <p class="hint" id="listHint">Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.</p>
   </section>
 </main>
 
@@ -527,31 +524,66 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
 (function(){
   const $ = id => document.getElementById(id);
   const S = window.TargetScorer;
+  const TYPES = {
+    p5:  { label: 'Precision, 5 skott', sub: 'Precision, 5 skott · poäng per skott', shots: 5, c30: false },
+    c30: { label: 'Snabbserie C30', sub: 'Snabbserie, 6 skott · träff i C30-figuren räknas', shots: 6, c30: true },
+    p15: { label: '15-skottsserie', sub: '15-skottsserie · 3 × 5 skott, ingen lagning mellan serierna', shots: 5, c30: false }
+  };
   const store = {
     get(){ try { return JSON.parse(localStorage.getItem('skytte-resultat') || '{}'); } catch(e){ return {}; } },
     set(v){ try { localStorage.setItem('skytte-resultat', JSON.stringify(v)); return true; } catch(e){ return false; } }
   };
-  let mode = 'prec', editing = false, lag = 1, img = null, disc = null, hits = [], sel = -1, showRings = true, view = null, drag = null;
+  let typ = 'p5', del = 0, lag = 1, editing = false;
+  let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
+  const isC30 = () => TYPES[typ].c30;
+  const cal = () => parseFloat($('kaliber').value);
+  const expected = () => TYPES[typ].shots;
 
   for (let i = 1; i <= 8; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Bana ' + i; $('bana').appendChild(o); }
 
-  function setLag(n){ lag = n; $('lag1').setAttribute('aria-pressed', n===1); $('lag2').setAttribute('aria-pressed', n===2); renderList(); renderScore(); }
-  function setMode(m, keep){
-    mode = m;
-    $('mPrec').setAttribute('aria-pressed', m === 'prec'); $('mC30').setAttribute('aria-pressed', m === 'c30');
-    $('subline').textContent = m === 'c30' ? 'Prototyp · C30-serie på precisionstavla, träff i svart räknas' : 'Prototyp · precisionstavla, 25 m';
-    if (!keep) $('antal').value = m === 'c30' ? '6' : '5';
-    $('col3').textContent = m === 'c30' ? 'Utanför' : '10 / X';
-    $('col4').textContent = m === 'c30' ? 'Träff' : 'Poäng';
-    renderList();
-    if (img && !keep && !editing) analyze(); else { draw(); renderScore(); }
+  // ---------- Val ----------
+  function setTyp(t){
+    typ = t; $('typ').value = t;
+    $('subline').textContent = TYPES[t].sub;
+    $('delserie').classList.toggle('hidden', t !== 'p15');
+    closeResult(); renderList();
   }
-  $('mPrec').onclick = () => setMode('prec'); $('mC30').onclick = () => setMode('c30');
+  function setDel(i){
+    del = i;
+    document.querySelectorAll('#delserie button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === i));
+    closeResult(); renderList();
+  }
+  function setLag(n){
+    lag = n; $('lag1').setAttribute('aria-pressed', n === 1); $('lag2').setAttribute('aria-pressed', n === 2);
+    closeResult(); renderList();
+  }
+  $('typ').onchange = e => setTyp(e.target.value);
+  document.querySelectorAll('#delserie button').forEach(b => b.onclick = () => setDel(+b.dataset.s));
   $('lag1').onclick = () => setLag(1); $('lag2').onclick = () => setLag(2);
-  $('bana').onchange = renderScore; $('antal').onchange = renderScore;
+  $('bana').onchange = () => { if (img && !editing) { loadPrev(); draw(); } renderScore(); };
   $('kaliber').onchange = () => { renderScore(); draw(); };
-  const cal = () => parseFloat($('kaliber').value);
 
+  function closeResult(){ img = null; disc = null; hits = []; prev = []; sel = -1; editing = false; $('result').classList.add('hidden'); }
+
+  // ---------- Lagring ----------
+  const key = () => 'lag' + lag + '-' + typ;
+  function rowFor(bana){ return ((store.get()[key()]) || {})[bana]; }
+  // Tidigare delseriers träffar i mm från mitten (15-skottsserie utan lagning)
+  function prevMm(bana, upto){
+    const r = rowFor(bana); if (!r || !r.series) return [];
+    const out = [];
+    for (let i = 0; i < upto; i++) {
+      const s = r.series[i]; if (!s) continue;
+      const px = s.disc.r / 100;
+      s.hits.forEach(h => out.push({ mx: (h.x - s.disc.cx) / px, my: (h.y - s.disc.cy) / px, s: i }));
+    }
+    return out;
+  }
+  function loadPrev(){
+    prev = typ === 'p15' ? prevMm($('bana').value, del) : [];
+  }
+
+  // ---------- Bild och analys ----------
   async function loadBlob(blob){
     let bmp;
     try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
@@ -569,59 +601,69 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
       const data = img.getContext('2d').getImageData(0, 0, img.width, img.height);
       const r = S.analyze(data, { caliber: cal(), maxDim: 2000, maxRadiusMm: 262 });
       $('spin').style.display = 'none';
+      loadPrev();
       if (!r.ok) {
-        disc = { cx: img.width/2, cy: img.height/2, r: Math.min(img.width, img.height) * 0.4 };
+        disc = { cx: img.width / 2, cy: img.height / 2, r: Math.min(img.width, img.height) * 0.4 };
         hits = [];
-        $('msg').innerHTML = '';
-        const w = document.createElement('div'); w.className = 'warn';
-        w.textContent = 'Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.';
-        $('msg').appendChild(w);
-      } else { disc = r.disc; hits = r.hits.map(h => ({ x: h.x, y: h.y, merged: h.merged })); }
+        $('msg').innerHTML = '<div class="warn">Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.</div>';
+      } else {
+        disc = r.disc;
+        const px = disc.r / 100, tol = Math.max(3, cal() * 0.6);
+        // Hål som redan fanns i tidigare delserier räknas inte igen
+        const used = new Set();
+        hits = [];
+        r.hits.forEach(h => {
+          const mx = (h.x - disc.cx) / px, my = (h.y - disc.cy) / px;
+          let best = -1, bd = Infinity;
+          prev.forEach((p, i) => { if (used.has(i)) return; const d = Math.hypot(p.mx - mx, p.my - my); if (d < tol && d < bd) { bd = d; best = i; } });
+          if (best >= 0) used.add(best); else hits.push({ x: h.x, y: h.y, merged: h.merged });
+        });
+      }
       sel = -1; draw(); renderScore();
     }, 30);
   }
   $('cam').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
   $('pick').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
-  document.querySelectorAll('[data-ex]').forEach(b => b.onclick = async () => {
-    const res = await fetch(b.dataset.ex); loadBlob(await res.blob());
-    $('antal').value = mode === 'c30' ? '6' : ({ 'exempel1.jpg': '15', 'exempel4.jpg': '15' }[b.dataset.ex] || '5');
-  });
 
   // ---------- Rita ----------
   function draw(){
     if (!img || !disc) return;
     const cv = $('cv'), dpr = window.devicePixelRatio || 1;
     const W = $('stage').clientWidth;
-    let half = disc.r * (mode === 'c30' ? 1.62 : 1.12);
+    let half = disc.r * (isC30() ? 1.62 : 1.12);
     hits.forEach(h => { half = Math.max(half, Math.hypot(h.x - disc.cx, h.y - disc.cy) + disc.r * 0.15); });
     half = Math.min(half, disc.r * 2.7);
     view = { x0: disc.cx - half, y0: disc.cy - half, size: half * 2 };
     cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
-    const k = cv.width / view.size;
-    const ctx = cv.getContext('2d');
+    const k = cv.width / view.size, ctx = cv.getContext('2d');
     ctx.fillStyle = '#E4E1D6'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.drawImage(img, view.x0, view.y0, view.size, view.size, 0, 0, cv.width, cv.height);
-    const px = disc.r / 100;
-    const cx = (disc.cx - view.x0) * k, cy = (disc.cy - view.y0) * k;
+    const px = disc.r / 100, cx = (disc.cx - view.x0) * k, cy = (disc.cy - view.y0) * k;
     if (showRings) {
       ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = 'rgba(80,220,120,.9)';
       for (const mm of [12.5, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250]) { ctx.beginPath(); ctx.arc(cx, cy, mm * px * k, 0, Math.PI * 2); ctx.stroke(); }
     }
-    if (mode === 'c30') {
+    if (isC30()) {
       const R = S.C30_R * px * k, a = Math.asin(S.C30_FLAT / S.C30_R);
       ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI - a, 2 * Math.PI + a); ctx.closePath();
       ctx.lineWidth = 3 * dpr; ctx.setLineDash([10 * dpr, 6 * dpr]); ctx.strokeStyle = '#3B82F6'; ctx.stroke(); ctx.setLineDash([]);
       ctx.font = `700 ${12 * dpr}px Inter, sans-serif`; ctx.fillStyle = '#3B82F6'; ctx.fillText('C30', cx - 12 * dpr, Math.max(14 * dpr, cy - R + 18 * dpr));
     }
+    // Hål från tidigare delserier: grå, räknas inte
+    prev.forEach(p => {
+      const hx = cx + p.mx * px * k, hy = cy + p.my * px * k, hr = Math.max(cal() / 2 * px * k, 6 * dpr);
+      ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = 'rgba(200,200,200,.9)'; ctx.stroke();
+      ctx.font = `600 ${10 * dpr}px Inter, sans-serif`; ctx.fillStyle = 'rgba(230,230,230,.95)'; ctx.fillText('S' + (p.s + 1), hx + hr + 2 * dpr, hy + 4 * dpr);
+    });
     hits.forEach((h, i) => {
       const s = evalHit(h);
       const hx = (h.x - view.x0) * k, hy = (h.y - view.y0) * k, hr = Math.max(cal() / 2 * px * k, 6 * dpr);
       ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
       ctx.lineWidth = (i === sel ? 4 : 2.5) * dpr;
-      ctx.strokeStyle = i === sel ? '#FFFFFF' : mode === 'c30' ? (s.hit ? '#34C759' : '#FF453A') : (s.unsure ? '#FFC067' : '#F2A33A');
+      ctx.strokeStyle = i === sel ? '#FFFFFF' : isC30() ? (s.hit ? '#34C759' : '#FF453A') : (s.unsure ? '#FFC067' : '#F2A33A');
       ctx.stroke();
       if (s.unsure && i !== sel) { ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.beginPath(); ctx.arc(hx, hy, hr + 5 * dpr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-      const label = mode === 'c30' ? (s.hit ? '' : 'Miss') : s.isX ? 'X' : s.score === 0 ? 'Miss' : String(s.score);
+      const label = isC30() ? (s.hit ? '' : 'Miss') : s.isX ? 'X' : s.score === 0 ? 'Miss' : String(s.score);
       if (!label) return;
       ctx.font = `700 ${13 * dpr}px Inter, sans-serif`;
       const tw = ctx.measureText(label).width + 8 * dpr, tx = hx + hr + 3 * dpr, ty = hy - hr - 16 * dpr;
@@ -632,33 +674,38 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
   window.addEventListener('resize', draw);
 
   // ---------- Poäng ----------
-  function evalHit(h){ return mode === 'c30' ? S.c30Hit(h, disc, cal()) : S.scoreHit(h, disc, cal()); }
+  function evalHit(h){ return isC30() ? S.c30Hit(h, disc, cal()) : S.scoreHit(h, disc, cal()); }
   function current(){
     const sc = hits.map(evalHit);
-    return { sc, inside: sc.filter(s => s.hit).length, total: sc.reduce((a, s) => a + s.score, 0), tens: sc.filter(s => s.score === 10).length, xs: sc.filter(s => s.isX).length, unsure: sc.filter(s => s.unsure).length };
+    return { sc, inside: sc.filter(s => s.hit).length, total: sc.reduce((a, s) => a + (s.score || 0), 0),
+      tens: sc.filter(s => s.score === 10).length, xs: sc.filter(s => s.isX).length, unsure: sc.filter(s => s.unsure).length };
   }
   function renderScore(){
-    $('where').textContent = (mode === 'c30' ? 'C30 · ' : '') + 'BANA ' + $('bana').value + ' · SKJUTLAG ' + lag;
+    const part = typ === 'p15' ? ' · SERIE ' + (del + 1) : '';
+    $('where').textContent = 'BANA ' + $('bana').value + ' · SKJUTLAG ' + lag + part;
     if (!disc) return;
-    const c = current();
-    const exp0 = parseInt($('antal').value, 10);
-    $('sum').textContent = mode === 'c30' ? c.inside + '/' + exp0 : c.total;
+    const c = current(), exp = expected();
+    $('sum').textContent = isC30() ? c.inside + '/' + exp : c.total;
     $('chips').innerHTML = '';
-    (mode === 'c30' ? [[hits.length, 'skott hittade'], [hits.length - c.inside, 'utanför']] : [[hits.length, 'träffar'], [c.tens, '× 10'], [c.xs, '× X']]).forEach(([n, t]) => {
-      const d = document.createElement('span'); d.className = 'chip'; d.innerHTML = '<strong>' + n + '</strong> ' + t; $('chips').appendChild(d);
-    });
-    const exp = parseInt($('antal').value, 10);
+    const chips = isC30() ? [[hits.length, 'skott hittade'], [hits.length - c.inside, 'utanför']] : [[hits.length, 'skott'], [c.tens, '× 10'], [c.xs, '× X']];
+    if (typ === 'p15') {
+      const r = rowFor($('bana').value), others = r && r.series ? r.series.reduce((a, s, i) => a + (s && i !== del ? s.total : 0), 0) : 0;
+      chips.push([others + c.total, 'totalt']);
+    }
+    chips.forEach(([n, t]) => { const d = document.createElement('span'); d.className = 'chip'; d.innerHTML = '<strong>' + n + '</strong> ' + t; $('chips').appendChild(d); });
     const msgs = [];
-    if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där en träff saknas.' : 'Ta bort felaktiga träffar.'}`]);
-    if (c.unsure) msgs.push(['warn', `${c.unsure} träff${c.unsure > 1 ? 'ar' : ''} med streckad ring ligger nära ${mode === 'c30' ? 'C30-figurens kant' : 'en linje'} eller i ett dubbelhål. Kontrollera ${c.unsure > 1 ? 'dem' : 'den'}.`]);
+    if (typ === 'p15' && del > 0 && !prev.length) msgs.push(['warn', `Serie ${del} är inte sparad för den här banan, så appen kan inte skilja gamla hål från nya.`]);
+    if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} ${typ === 'p15' && prev.length ? 'nya ' : ''}skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där ett skott saknas.' : 'Ta bort felaktiga träffar.'}`]);
+    if (c.unsure) msgs.push(['warn', `${c.unsure} träff${c.unsure > 1 ? 'ar' : ''} med streckad ring ligger nära ${isC30() ? 'C30-figurens kant' : 'en linje'} eller i ett dubbelhål. Kontrollera ${c.unsure > 1 ? 'dem' : 'den'}.`]);
     if (!msgs.length) msgs.push(['ok', 'Allt ser rimligt ut.']);
     $('msg').innerHTML = '';
     msgs.forEach(([cls, t]) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; $('msg').appendChild(d); });
+    $('hint').textContent = 'Tryck på en tom plats för att lägga till en träff. Tryck på en träff för att markera den, dra för att flytta den.' + (prev.length ? ' Grå ringar är hål från tidigare serier och räknas inte.' : '');
     $('shots').innerHTML = '';
-    const order = mode === 'c30' ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0));
-    c.sc.map((s, i) => ({ s, i })).sort((a, b) => order(b.s) - order(a.s)).forEach(({ s }) => {
+    const order = isC30() ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0));
+    c.sc.slice().sort((a, b) => order(b) - order(a)).forEach(s => {
       const d = document.createElement('span'); d.className = 'shot' + (s.unsure ? ' u' : '');
-      d.textContent = mode === 'c30' ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : s.score; $('shots').appendChild(d);
+      d.textContent = isC30() ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : s.score; $('shots').appendChild(d);
     });
     $('del').disabled = sel < 0;
   }
@@ -670,8 +717,7 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
   }
   $('cv').addEventListener('pointerdown', e => {
     if (!view) return;
-    const p = toImg(e);
-    const hitR = Math.max(cal() / 2 * disc.r / 100, 14 * p.scale);
+    const p = toImg(e), hitR = Math.max(cal() / 2 * disc.r / 100, 14 * p.scale);
     let best = -1, bd = Infinity;
     hits.forEach((h, i) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < hitR * 1.6 && d < bd) { bd = d; best = i; } });
     if (best >= 0) { sel = best; drag = { i: best, sx: e.clientX, sy: e.clientY, moved: false }; $('cv').setPointerCapture(e.pointerId); }
@@ -693,59 +739,88 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
     draw(); renderScore();
   });
 
-  // ---------- Spara och lista ----------
+  // ---------- Spara ----------
   $('save').onclick = () => {
     if (!disc) return;
-    const c = current(), all = store.get(), key = storeKey();
-    all[key] = all[key] || {};
-    // Spara en beskuren bild av tavlan så att resultatet kan öppnas och rättas senare
+    const c = current(), all = store.get(), k = key(), bana = $('bana').value;
+    all[k] = all[k] || {};
     const half = view.size / 2, x0 = disc.cx - half, y0 = disc.cy - half, side = half * 2;
-    const out = 1000, f = out / side, crop = document.createElement('canvas');
+    const out = typ === 'p15' ? 800 : 1000, f = out / side, crop = document.createElement('canvas');
     crop.width = out; crop.height = out;
-    const cx2 = crop.getContext('2d'); cx2.fillStyle = '#E4E1D6'; cx2.fillRect(0, 0, out, out);
-    cx2.drawImage(img, x0, y0, side, side, 0, 0, out, out);
-    const rec = { mode, inside: c.inside, expected: parseInt($('antal').value, 10), total: c.total, n: hits.length, tens: c.tens, xs: c.xs, at: Date.now(), cal: $('kaliber').value,
+    const g = crop.getContext('2d'); g.fillStyle = '#E4E1D6'; g.fillRect(0, 0, out, out);
+    g.drawImage(img, x0, y0, side, side, 0, 0, out, out);
+    const rec = { inside: c.inside, expected: expected(), total: c.total, n: hits.length, tens: c.tens, xs: c.xs, at: Date.now(), cal: $('kaliber').value,
       disc: { cx: (disc.cx - x0) * f, cy: (disc.cy - y0) * f, r: disc.r * f },
       hits: hits.map(h => ({ x: (h.x - x0) * f, y: (h.y - y0) * f })),
-      img: crop.toDataURL('image/jpeg', 0.8) };
-    all[key][$('bana').value] = rec;
+      img: crop.toDataURL('image/jpeg', 0.75) };
+    if (typ === 'p15') {
+      const row = all[k][bana] || { series: [] };
+      row.series[del] = rec;
+      all[k][bana] = row;
+    } else all[k][bana] = rec;
     if (!store.set(all)) { delete rec.img; store.set(all); }
-    renderList();
     $('save').textContent = 'Sparat ✓';
-    setTimeout(() => { $('save').textContent = 'Spara resultat'; }, 1500);
-    const b = $('bana'); if (!editing && +b.value < 8) b.value = +b.value + 1;
-    setTimeout(() => { img = null; disc = null; hits = []; sel = -1; $('result').classList.add('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' }); }, 700);
+    setTimeout(() => {
+      $('save').textContent = 'Spara resultat';
+      if (!editing) {
+        const b = $('bana');
+        if (+b.value < 8) b.value = +b.value + 1;
+        else if (typ === 'p15' && del < 2) { b.value = 1; setDel(del + 1); }
+      }
+      closeResult(); renderList(); renderScore();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 600);
   };
+
+  // ---------- Resultatlista ----------
+  function editBtn(label, aria, fn){
+    const b = document.createElement('button'); b.className = 'edit'; b.textContent = label; b.setAttribute('aria-label', aria); b.onclick = fn; return b;
+  }
   function renderList(){
-    const rows = (store.get()[storeKey()]) || {};
-    $('listTitle').textContent = (mode === 'c30' ? 'C30 · ' : 'Precision · ') + 'Skjutlag ' + lag;
+    const rows = (store.get()[key()]) || {};
+    $('listTitle').textContent = TYPES[typ].label + ' · Skjutlag ' + lag;
+    const p15 = typ === 'p15';
+    $('listHead').innerHTML = p15
+      ? '<tr><th>Bana</th><th>S1</th><th>S2</th><th>S3</th><th style="text-align:right">Totalt</th></tr>'
+      : isC30() ? '<tr><th>Bana</th><th>Skott</th><th>Utanför</th><th style="text-align:right">Träff</th><th></th></tr>'
+      : '<tr><th>Bana</th><th>Skott</th><th>10 / X</th><th style="text-align:right">Poäng</th><th></th></tr>';
+    $('listHint').textContent = p15 ? 'Tryck på en series poäng för att öppna tavlan och rätta den.' : 'Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.';
     $('list').innerHTML = '';
     let done = 0;
     for (let i = 1; i <= 8; i++) {
-      const r = rows[i]; if (r) done++;
-      const tr = document.createElement('tr');
-      const c3 = !r ? '–' : mode === 'c30' ? (r.n - r.inside) : r.tens + ' / ' + r.xs;
-      const c4 = !r ? '–' : mode === 'c30' ? r.inside + '/' + r.expected : r.total;
-      tr.innerHTML = `<td>Bana ${i}</td><td>${r ? r.n : '–'}</td><td>${c3}</td><td class="s">${c4}</td><td style="text-align:right"></td>`;
-      if (r) {
-        const b = document.createElement('button'); b.className = 'edit'; b.textContent = 'Ändra';
-        b.setAttribute('aria-label', 'Ändra bana ' + i);
-        b.onclick = () => openSaved(i, r);
-        tr.lastElementChild.appendChild(b);
+      const r = rows[i], tr = document.createElement('tr');
+      const td = (txt, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (txt !== undefined) c.textContent = txt; tr.appendChild(c); return c; };
+      td('Bana ' + i);
+      if (p15) {
+        const ser = (r && r.series) || [];
+        let tot = 0, n = 0;
+        for (let s = 0; s < 3; s++) {
+          const cell = td();
+          if (ser[s]) { tot += ser[s].total; n++; cell.appendChild(editBtn(String(ser[s].total), `Ändra bana ${i} serie ${s + 1}`, () => openSaved(i, ser[s], s))); }
+          else cell.textContent = '–';
+        }
+        td(n ? (n < 3 ? tot + ' (' + n + '/3)' : String(tot)) : '–', 's');
+        if (n === 3) done++;
+      } else {
+        if (r) done++;
+        td(r ? r.n : '–');
+        td(!r ? '–' : isC30() ? (r.n - r.inside) : r.tens + ' / ' + r.xs);
+        td(!r ? '–' : isC30() ? r.inside + '/' + r.expected : r.total, 's');
+        const last = td(); last.style.textAlign = 'right';
+        if (r) last.appendChild(editBtn('Ändra', 'Ändra bana ' + i, () => openSaved(i, r)));
       }
       $('list').appendChild(tr);
     }
     $('listCount').textContent = done + ' av 8 klara';
   }
-  function storeKey(){ return 'lag' + lag + (mode === 'c30' ? '-c30' : ''); }
-  function openSaved(bana, r){
+
+  function openSaved(bana, r, s){
     $('bana').value = bana;
-    if (r.expected) $('antal').value = String(r.expected);
+    if (typeof s === 'number') { del = s; document.querySelectorAll('#delserie button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === s)); }
     if (r.cal) { const o = [...$('kaliber').options].find(o => parseFloat(o.value) === parseFloat(r.cal)); if (o) $('kaliber').value = o.value; }
     if (!r.img) {
-      $('result').classList.remove('hidden');
-      img = null; disc = null; hits = [];
-      $('msg').innerHTML = '<div class="warn">Bilden för den här banan sparades inte (minnet var fullt). Skanna tavlan igen.</div>';
+      $('result').classList.remove('hidden'); img = null; disc = null; hits = [];
+      $('msg').innerHTML = '<div class="warn">Bilden för den här tavlan sparades inte eftersom minnet var fullt. Skanna tavlan igen.</div>';
       return;
     }
     const im = new Image();
@@ -753,12 +828,14 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
       c.getContext('2d').drawImage(im, 0, 0);
       img = c; editing = true; disc = Object.assign({}, r.disc); hits = r.hits.map(h => ({ x: h.x, y: h.y })); sel = -1;
+      loadPrev();
       $('result').classList.remove('hidden');
       draw(); renderScore();
       $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     im.src = r.img;
   }
+
   renderList();
 })();
 </script>
