@@ -572,6 +572,7 @@ tr.click:hover td{background:#FBFAF7}
   const isC30 = () => TYPES[typ].c30;
   let detCal = null, recCal = null;
   const CAL_NAMES = { '5.6': '.22', '7.8': '.32', '9': '9 mm', '9.1': '.38 / .357', '10.9': '.44', '11.5': '.45' };
+  const calShort = v => v ? calName(v).replace(' / .357', '') : '–';
   const calName = v => CAL_NAMES[String(parseFloat(v))] || (v + ' mm');
   const autoCal = () => $('kaliber').value === 'auto';
   const cal = () => autoCal() ? (recCal || detCal || 5.6) : parseFloat($('kaliber').value);
@@ -821,9 +822,9 @@ tr.click:hover td{background:#FBFAF7}
     $('listTitle').textContent = TYPES[typ].label + ' · Skjutlag ' + lag;
     const p15 = typ === 'p15';
     $('listHead').innerHTML = p15
-      ? '<tr><th>Bana</th><th>S1</th><th>S2</th><th>S3</th><th style="text-align:right">Totalt</th></tr>'
-      : isC30() ? '<tr><th>Bana</th><th>Skott</th><th>Utanför</th><th style="text-align:right">Träff</th></tr>'
-      : '<tr><th>Bana</th><th>Skott</th><th style="text-align:right">Poäng</th></tr>';
+      ? '<tr><th>Bana</th><th>Kal.</th><th>S1</th><th>S2</th><th>S3</th><th style="text-align:right">Totalt</th></tr>'
+      : isC30() ? '<tr><th>Bana</th><th>Kaliber</th><th>Skott</th><th>Utanför</th><th style="text-align:right">Träff</th></tr>'
+      : '<tr><th>Bana</th><th>Kaliber</th><th>Skott</th><th style="text-align:right">Poäng</th></tr>';
     $('listHint').textContent = 'Tryck på en bana för att se alla skott och rätta träffarna.';
     $('list').innerHTML = '';
     let done = 0;
@@ -841,12 +842,15 @@ tr.click:hover td{background:#FBFAF7}
       } else first.textContent = 'Bana ' + i;
       if (p15) {
         const ser = (r && r.series) || [];
+        const cals = [...new Set(ser.filter(Boolean).map(s => calShort(s.cal)))];
+        td(cals.length ? cals.join(', ') : '–');
         let tot = 0, n = 0;
         for (let s = 0; s < 3; s++) { td(ser[s] ? String(ser[s].total) : '–'); if (ser[s]) { tot += ser[s].total; n++; } }
         td(n ? (n < 3 ? tot + ' (' + n + '/3)' : String(tot)) : '–', 's');
         if (n === 3) done++;
       } else {
         if (r) done++;
+        td(r ? calShort(r.cal) : '–');
         td(r ? r.n : '–');
         if (isC30()) td(r ? r.n - r.inside : '–');
         td(!r ? '–' : isC30() ? r.inside + '/' + r.expected : r.total, 's');
@@ -914,7 +918,8 @@ tr.click:hover td{background:#FBFAF7}
   }
   function showDetail(bana){
     const r = rowFor(bana); if (!r) return;
-    $('dSub').textContent = TYPES[typ].label + ' · Skjutlag ' + lag;
+    const cs = typ === 'p15' ? [...new Set((r.series || []).filter(Boolean).map(s => calName(s.cal)))].join(', ') : calName(r.cal);
+    $('dSub').textContent = TYPES[typ].label + ' · Skjutlag ' + lag + (cs ? ' · ' + cs : '');
     $('dTitle').textContent = 'Bana ' + bana;
     const body = $('dBody'); body.innerHTML = '';
     if (typ === 'p15') {
