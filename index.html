@@ -447,11 +447,11 @@ tr.click:hover td{background:#FBFAF7}
       const i = y * w + x;
       if (!dil[i] || lab[i]) continue;
       const id = comps.length + 1;
-      let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, deep = 0, coreN = 0, minx = x, maxx = x, miny = y, maxy = y;
+      const pts = []; let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, deep = 0, coreN = 0, minx = x, maxx = x, miny = y, maxy = y;
       stack.push(i); lab[i] = id;
       while (stack.length) {
         const j = stack.pop(), jx = j % w, jy = (j / w) | 0;
-        n++; if (core[j]) { coreN++; sx += jx; sy += jy; sxx += jx * jx; syy += jy * jy; sxy += jx * jy; if (core[j] === 2) deep++; }
+        n++; if (core[j]) { coreN++; pts.push(jx, jy); sx += jx; sy += jy; sxx += jx * jx; syy += jy * jy; sxy += jx * jy; if (core[j] === 2) deep++; }
         if (jx < minx) minx = jx; if (jx > maxx) maxx = jx; if (jy < miny) miny = jy; if (jy > maxy) maxy = jy;
         if (jx > x0 && !lab[j - 1] && dil[j - 1]) { lab[j - 1] = id; stack.push(j - 1); }
         if (jx < x1 - 1 && !lab[j + 1] && dil[j + 1]) { lab[j + 1] = id; stack.push(j + 1); }
@@ -462,7 +462,7 @@ tr.click:hover td{background:#FBFAF7}
       const mx = sx / coreN, my = sy / coreN;
       const cxx = sxx / coreN - mx * mx, cyy = syy / coreN - my * my, cxy = sxy / coreN - mx * my;
       const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, q = Math.sqrt(Math.max(0, tr * tr / 4 - det));
-      comps.push({ n, coreN, deep, x: mx, y: my, l1: tr / 2 + q, l2: Math.max(tr / 2 - q, 1e-6), ang: 0.5 * Math.atan2(2 * cxy, cxx - cyy), bw: (maxx - minx + 1) / px, bh: (maxy - miny + 1) / px });
+      comps.push({ pts, n, coreN, deep, x: mx, y: my, l1: tr / 2 + q, l2: Math.max(tr / 2 - q, 1e-6), ang: 0.5 * Math.atan2(2 * cxy, cxx - cyy), bw: (maxx - minx + 1) / px, bh: (maxy - miny + 1) / px });
     }
     const mm2 = px * px;
     const cand = comps.filter(c => {
@@ -473,18 +473,32 @@ tr.click:hover td{background:#FBFAF7}
     });
     const roundAreas = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.n).sort((a, b) => a - b);
     let single = roundAreas.length >= 2 ? roundAreas[Math.floor(roundAreas.length / 2)] : Math.PI * Math.pow(opts.caliber / 2 + 1, 2) * mm2;
+    const roundCores = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.coreN).sort((a, b) => a - b);
+    const singleCore = roundCores.length >= 2 ? roundCores[Math.floor(roundCores.length / 2)] : 0;
     const hits = [];
     for (const c of cand) {
       const elong = Math.sqrt(c.l1 / c.l2);
       const kE = elong < 2.1 ? 1 : elong < 3.0 ? 2 : 3;
       const kA = Math.max(1, Math.round(c.n / single));
-      const k = Math.min(kE, Math.max(kA, kE > 1 ? 2 : 1));
+      let k = Math.min(kE, Math.max(kA, kE > 1 ? 2 : 1));
+      // Ett stort, runt hål kan vara flera skott i samma hål: jämför den mörka kärnan med ett enskilt hål
+      if (singleCore) { const kC = Math.round(c.coreN / singleCore); if (kC >= 2) k = Math.max(k, Math.min(4, kC)); }
       if (k === 1) { hits.push({ x: c.x, y: c.y }); continue; }
-      const half = Math.sqrt(c.l1) * 1.1;
-      for (let i = 0; i < k; i++) {
-        const t = (i / (k - 1) - 0.5) * 2 * half;
-        hits.push({ x: c.x + Math.cos(c.ang) * t, y: c.y + Math.sin(c.ang) * t, merged: k });
+      // Dela upp hålet med k-means på kärnans pixlar, startat längs huvudaxeln
+      const half = Math.sqrt(c.l1) * 1.1, cs = [];
+      for (let i = 0; i < k; i++) { const t = (i / (k - 1) - 0.5) * 2 * half; cs.push([c.x + Math.cos(c.ang) * t, c.y + Math.sin(c.ang) * t]); }
+      const P = c.pts, np = P.length / 2;
+      for (let it = 0; it < 12; it++) {
+        const acc = cs.map(() => [0, 0, 0]);
+        for (let q = 0; q < np; q++) {
+          const px0 = P[2 * q], py0 = P[2 * q + 1];
+          let bi = 0, bd = Infinity;
+          for (let i = 0; i < k; i++) { const d = (px0 - cs[i][0]) ** 2 + (py0 - cs[i][1]) ** 2; if (d < bd) { bd = d; bi = i; } }
+          acc[bi][0] += px0; acc[bi][1] += py0; acc[bi][2]++;
+        }
+        acc.forEach((a, i) => { if (a[2]) cs[i] = [a[0] / a[2], a[1] / a[2]]; });
       }
+      cs.forEach(p => hits.push({ x: p[0], y: p[1], merged: k }));
     }
     const rc = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.coreN).sort((a, b) => a - b);
     const coreMm2 = rc.length ? rc[Math.floor(rc.length / 2)] / mm2 : 0;
