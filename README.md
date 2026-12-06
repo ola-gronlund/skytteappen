@@ -26,3 +26,4 @@ All bildanalys körs i webbläsaren i ren JavaScript, utan bibliotek och utan se
 
 - `index.html` – hela appen, inklusive bildanalysen
 - `manifest.webmanifest`, `icon-*.png` – för hemskärmen
+- `sw.js` – service worker som sparar appen i telefonen så att den startar även utan nät

@@ -1199,6 +1199,8 @@ tr.click:hover td{background:#FBFAF7}
   function alertBox(t){ $('result').classList.remove('hidden'); img = null; disc = null; hits = []; $('msg').innerHTML = ''; const d = document.createElement('div'); d.className = 'warn'; d.textContent = t; $('msg').appendChild(d); }
 
   setLag(1);
+  // Spara appen i telefonen så att den startar även utan nät
+  if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('./sw.js').catch(() => {}); } catch(e){} }
 })();
 </script>
 </body>
