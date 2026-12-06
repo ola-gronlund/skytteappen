@@ -60,6 +60,13 @@ td.s{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;text-
 .spin{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(245,244,240,.8);font-weight:600}
 .hidden{display:none!important}
 h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
+.rowbtn{background:none;border:none;padding:6px 0;font:600 14px Inter,sans-serif;color:var(--ink);cursor:pointer;text-align:left}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#FBFAF7}
+.dcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.dcv{display:block;width:100%;height:auto;border-radius:12px;margin-top:10px;background:#E4E1D6}
+.tally{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px;margin-top:10px;font-size:15px}
+.tally div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
 .edit{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font:600 13px Inter,sans-serif;color:var(--ink);cursor:pointer}
 .linkbtn{background:none;border:none;color:var(--bad);font:600 13px Inter,sans-serif;padding:8px 0;cursor:pointer}
 </style>
@@ -162,6 +169,15 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
     <p class="hint" id="listHint">Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.</p>
   </section>
 </main>
+
+<div id="detail" class="hidden" role="dialog" aria-modal="true" aria-labelledby="dTitle" style="position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10">
+  <div style="max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom))">
+    <button class="btn small" id="dBack" style="width:auto;padding:0 16px">‹ Tillbaka</button>
+    <p class="sub" id="dSub" style="margin:16px 0 0"></p>
+    <h1 id="dTitle" style="margin:2px 0 0">Bana 1</h1>
+    <div id="dBody"></div>
+  </div>
+</div>
 
 <script>
 // Skytteappen – bildanalys av precisionstavla (svart spegel = ring 7, diameter 200 mm)
@@ -773,46 +789,123 @@ h2{font-family:'Space Grotesk',sans-serif;font-size:18px;margin:0}
   };
 
   // ---------- Resultatlista ----------
-  function editBtn(label, aria, fn){
-    const b = document.createElement('button'); b.className = 'edit'; b.textContent = label; b.setAttribute('aria-label', aria); b.onclick = fn; return b;
-  }
   function renderList(){
     const rows = (store.get()[key()]) || {};
     $('listTitle').textContent = TYPES[typ].label + ' · Skjutlag ' + lag;
     const p15 = typ === 'p15';
     $('listHead').innerHTML = p15
       ? '<tr><th>Bana</th><th>S1</th><th>S2</th><th>S3</th><th style="text-align:right">Totalt</th></tr>'
-      : isC30() ? '<tr><th>Bana</th><th>Skott</th><th>Utanför</th><th style="text-align:right">Träff</th><th></th></tr>'
-      : '<tr><th>Bana</th><th>Skott</th><th>10 / X</th><th style="text-align:right">Poäng</th><th></th></tr>';
-    $('listHint').textContent = p15 ? 'Tryck på en series poäng för att öppna tavlan och rätta den.' : 'Tryck på Ändra för att öppna en sparad tavla och rätta träffarna.';
+      : isC30() ? '<tr><th>Bana</th><th>Skott</th><th>Utanför</th><th style="text-align:right">Träff</th></tr>'
+      : '<tr><th>Bana</th><th>Skott</th><th style="text-align:right">Poäng</th></tr>';
+    $('listHint').textContent = 'Tryck på en bana för att se alla skott och rätta träffarna.';
     $('list').innerHTML = '';
     let done = 0;
     for (let i = 1; i <= 8; i++) {
       const r = rows[i], tr = document.createElement('tr');
       const td = (txt, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (txt !== undefined) c.textContent = txt; tr.appendChild(c); return c; };
-      td('Bana ' + i);
+      const first = td();
+      const has = p15 ? !!(r && r.series && r.series.some(Boolean)) : !!r;
+      if (has) {
+        const b = document.createElement('button'); b.className = 'rowbtn'; b.textContent = 'Bana ' + i + ' ›';
+        b.setAttribute('aria-label', 'Visa detaljer för bana ' + i);
+        b.onclick = e => { e.stopPropagation(); showDetail(i); };
+        first.appendChild(b);
+        tr.className = 'click'; tr.onclick = () => showDetail(i);
+      } else first.textContent = 'Bana ' + i;
       if (p15) {
         const ser = (r && r.series) || [];
         let tot = 0, n = 0;
-        for (let s = 0; s < 3; s++) {
-          const cell = td();
-          if (ser[s]) { tot += ser[s].total; n++; cell.appendChild(editBtn(String(ser[s].total), `Ändra bana ${i} serie ${s + 1}`, () => openSaved(i, ser[s], s))); }
-          else cell.textContent = '–';
-        }
+        for (let s = 0; s < 3; s++) { td(ser[s] ? String(ser[s].total) : '–'); if (ser[s]) { tot += ser[s].total; n++; } }
         td(n ? (n < 3 ? tot + ' (' + n + '/3)' : String(tot)) : '–', 's');
         if (n === 3) done++;
       } else {
         if (r) done++;
         td(r ? r.n : '–');
-        td(!r ? '–' : isC30() ? (r.n - r.inside) : r.tens + ' / ' + r.xs);
+        if (isC30()) td(r ? r.n - r.inside : '–');
         td(!r ? '–' : isC30() ? r.inside + '/' + r.expected : r.total, 's');
-        const last = td(); last.style.textAlign = 'right';
-        if (r) last.appendChild(editBtn('Ändra', 'Ändra bana ' + i, () => openSaved(i, r)));
       }
       $('list').appendChild(tr);
     }
     $('listCount').textContent = done + ' av 8 klara';
   }
+
+  // ---------- Detaljvy ----------
+  function shotList(rec){
+    const c = rec.cal ? parseFloat(rec.cal) : cal();
+    return rec.hits.map(h => isC30() ? S.c30Hit(h, rec.disc, c) : S.scoreHit(h, rec.disc, c));
+  }
+  function shotLabel(s){ return isC30() ? (s.hit ? 'Träff' : 'Miss') : s.isX ? '10x' : s.score === 0 ? 'Miss' : String(s.score); }
+  function sortShots(sc){ const o = isC30() ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0)); return sc.slice().sort((a, b) => o(b) - o(a)); }
+  function drawThumb(cv, rec){
+    if (!rec.img) return;
+    const im = new Image();
+    im.onload = () => {
+      cv.width = im.width; cv.height = im.height;
+      const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+      const c = rec.cal ? parseFloat(rec.cal) : cal(), px = rec.disc.r / 100, hr = Math.max(c / 2 * px, 7);
+      rec.hits.forEach(h => {
+        const s = isC30() ? S.c30Hit(h, rec.disc, c) : S.scoreHit(h, rec.disc, c);
+        g.beginPath(); g.arc(h.x, h.y, hr, 0, Math.PI * 2); g.lineWidth = 3;
+        g.strokeStyle = isC30() ? (s.hit ? '#34C759' : '#FF453A') : '#F2A33A'; g.stroke();
+        const label = shotLabel(s); if (isC30() && s.hit) return;
+        g.font = '700 20px Inter, sans-serif';
+        const tw = g.measureText(label).width + 10, tx = h.x + hr + 3, ty = h.y - hr - 22;
+        g.fillStyle = 'rgba(20,22,28,.85)'; g.fillRect(tx, ty, tw, 24); g.fillStyle = '#FFFFFF'; g.fillText(label, tx + 5, ty + 18);
+      });
+    };
+    im.src = rec.img;
+  }
+  function tally(sc){
+    const wrap = document.createElement('div'); wrap.className = 'tally';
+    const keys = isC30() ? ['Träff', 'Miss'] : ['10x', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'Miss'];
+    keys.forEach(k => {
+      const n = sc.filter(s => shotLabel(s) === k).length;
+      if (!n && !['10x', '10', '9', 'Träff', 'Miss'].includes(k)) return;
+      const d = document.createElement('div'); const a = document.createElement('span'); a.textContent = k;
+      const b = document.createElement('strong'); b.textContent = n + ' st'; d.append(a, b); wrap.appendChild(d);
+    });
+    return wrap;
+  }
+  function seriesCard(title, rec, onEdit){
+    const card = document.createElement('div'); card.className = 'dcard';
+    const sc = shotList(rec);
+    const head = document.createElement('div'); head.className = 'total';
+    const left = document.createElement('div');
+    const h = document.createElement('h2'); h.textContent = title; left.appendChild(h);
+    const shots = document.createElement('div'); shots.className = 'shots';
+    sortShots(sc).forEach(s => { const sp = document.createElement('span'); sp.className = 'shot' + (s.unsure ? ' u' : ''); sp.textContent = shotLabel(s); shots.appendChild(sp); });
+    left.appendChild(shots);
+    const n = document.createElement('div'); n.className = 'n'; n.style.fontSize = '40px';
+    n.textContent = isC30() ? sc.filter(s => s.hit).length + '/' + rec.expected : sc.reduce((a, s) => a + s.score, 0);
+    head.append(left, n); card.appendChild(head);
+    card.appendChild(tally(sc));
+    const cv = document.createElement('canvas'); cv.className = 'dcv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Tavlan med träffar'); card.appendChild(cv);
+    drawThumb(cv, rec);
+    const b = document.createElement('button'); b.className = 'btn small'; b.style.marginTop = '10px'; b.style.width = '100%'; b.textContent = 'Rätta träffar';
+    b.onclick = onEdit; card.appendChild(b);
+    return card;
+  }
+  function showDetail(bana){
+    const r = rowFor(bana); if (!r) return;
+    $('dSub').textContent = TYPES[typ].label + ' · Skjutlag ' + lag;
+    $('dTitle').textContent = 'Bana ' + bana;
+    const body = $('dBody'); body.innerHTML = '';
+    if (typ === 'p15') {
+      const ser = r.series || [];
+      const all = []; ser.forEach(s => { if (s) all.push(...shotList(s)); });
+      const sum = document.createElement('div'); sum.className = 'dcard';
+      const tot = all.reduce((a, s) => a + s.score, 0), n = ser.filter(Boolean).length;
+      sum.innerHTML = '<div class="total"><div><h2>Totalt</h2><div class="hint" style="margin:4px 0 0"></div></div><div class="n"></div></div>';
+      sum.querySelector('.hint').textContent = n + ' av 3 serier · ' + all.length + ' skott';
+      sum.querySelector('.n').textContent = tot;
+      sum.appendChild(tally(all));
+      body.appendChild(sum);
+      ser.forEach((s, i) => { if (s) body.appendChild(seriesCard('Serie ' + (i + 1), s, () => { hideDetail(); openSaved(bana, s, i); })); });
+    } else body.appendChild(seriesCard('Resultat', r, () => { hideDetail(); openSaved(bana, r); }));
+    $('detail').classList.remove('hidden'); $('detail').scrollTop = 0; $('dBack').focus();
+  }
+  function hideDetail(){ $('detail').classList.add('hidden'); }
+  $('dBack').onclick = hideDetail;
 
   function openSaved(bana, r, s){
     $('bana').value = bana;
