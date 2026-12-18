@@ -115,6 +115,7 @@ tr.click:hover td{background:#FBFAF7}
 .lc.g{background:#F2C14E;color:#3D2900}.lc.g span{color:#6B4E00}
 .lc.empty{background:transparent;border:1px dashed #3A3E4A;color:#9AA0AD}
 .serie .warn{margin-top:12px}
+.info{margin-top:10px;padding:10px 12px;border-radius:12px;background:#E8F3FA;border:1px solid #A9D3EA;color:#0E3A52;font-size:13px;line-height:1.4}
 .btn:disabled{opacity:.45}
 #camView{position:fixed;inset:0;background:#000;z-index:20}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -561,13 +562,18 @@ tr.click:hover td{background:#FBFAF7}
     const x0 = Math.max(0, Math.floor(disc.cx - maxR)), x1 = Math.min(w, Math.ceil(disc.cx + maxR));
     const y0 = Math.max(0, Math.floor(disc.cy - maxR)), y1 = Math.min(h, Math.ceil(disc.cy + maxR));
     const core = new Uint8Array(w * h);
-    const I = integral(g, w, h), bgR = Math.max(4, Math.round(8 * px));
+    const I = integral(g, w, h), bgR = Math.max(4, Math.round(8 * px)), sr = Math.round(0.3 * px);
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       if (Math.hypot(x - disc.cx, y - disc.cy) > maxR) continue;
-      const v = g[y * w + x];
-      if (v >= coreT * 1.6) continue;
+      // Lätt utjämning (ca 0,3 mm) så att papprets struktur inte blir brus vid hög upplösning
+      const raw = g[y * w + x];
+      if (raw >= coreT * 1.6) continue;
+      const v = sr > 0 ? boxMean(I, w, h, x, y, sr) : raw;
       const bg = Math.max(navy * 0.6, boxMean(I, w, h, x, y, bgR));
-      if (v < bg * opts.coreRatio) core[y * w + x] = v < Math.min(bg * 0.25, 30) ? 2 : 1;
+      const deepT = Math.min(bg * 0.25, 30);
+      // Riktigt mörka pixlar räknas alltid; måttligt mörka bara om omgivningen också är mörk (inte enstaka brus)
+      if (raw < deepT) core[y * w + x] = 2;
+      else if (v < bg * opts.coreRatio) core[y * w + x] = 1;
     }
     // Slå ihop fragment: dilatera ca 1 mm
     const dr = Math.max(1, Math.round(1.0 * px));
@@ -665,6 +671,15 @@ tr.click:hover td{background:#FBFAF7}
 
   function analyze(img, opts) {
     opts = Object.assign({ caliber: 9.0, maxDim: 2000, coreRatio: 0.45 }, opts || {});
+    // Analysera alltid i samma skala (pixlar per mm), oavsett om bilden visar hela tavlan eller bara den svarta ytan.
+    // Skalan räknas från den svarta ytans kända storlek (200 mm), inte från bildens storlek.
+    if (opts.targetPxPerMm) {
+      const q = quickDisc(img, 400);
+      if (q && q.r > 0) {
+        const side = Math.max(img.width, img.height);
+        opts.maxDim = Math.max(800, Math.min(side, Math.round(side * opts.targetPxPerMm / (q.r / 100))));
+      }
+    }
     const G = toGray(img, opts.maxDim);
     const disc0 = findBlackDisc(G);
     if (!disc0) return { ok: false, reason: 'Hittade inte tavlans svarta yta.' };
@@ -744,7 +759,13 @@ tr.click:hover td{background:#FBFAF7}
 
   // ---------- Tillstånd ----------
   let lag = 1, del = 0, editing = null;
-  let addMode = false, undoStack = [];
+  let addMode = false, undoStack = [], cover = null;
+  // Hur långt ut från mitten bilden räcker åt alla håll, i mm, och vilken ring det motsvarar
+  function coverage(d, w, h){
+    const px = d.r / 100, mm = Math.min(d.cx, d.cy, w - d.cx, h - d.cy) / px;
+    const ring = Math.max(1, Math.min(10, Math.ceil(11 - mm / 25)));
+    return { mm, ring };
+  }
   let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
   let detCal = null, recCal = null;
   const series = () => pass.lag[lag];
@@ -886,7 +907,7 @@ tr.click:hover td{background:#FBFAF7}
     if (!cur()) return;
     let bmp;
     try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch(e){ bmp = await createImageBitmap(blob); }
-    const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const s = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     img = c; editing = null; $('result').classList.remove('hidden');
@@ -898,7 +919,7 @@ tr.click:hover td{background:#FBFAF7}
     setTimeout(() => {
       const data = img.getContext('2d').getImageData(0, 0, img.width, img.height);
       recCal = null; undoStack = []; $('undo').disabled = true; setAdd(false);
-      const r = S.analyze(data, { caliber: autoCal() ? 9.0 : cal(), maxDim: 2000, maxRadiusMm: 262 });
+      const r = S.analyze(data, { caliber: autoCal() ? 9.0 : cal(), targetPxPerMm: 5.5, maxRadiusMm: 262 });
       if (r.ok && autoCal()) detCal = guessCal(r.nRound >= 2 ? r.holeDiamMm : 0) || detCal || 5.6;
       $('spin').style.display = 'none';
       loadPrev();
@@ -915,6 +936,7 @@ tr.click:hover td{background:#FBFAF7}
           if (best >= 0) used.add(best); else hits.push({ x: h.x, y: h.y, merged: h.merged });
         });
       }
+      cover = r.ok ? coverage(disc, img.width, img.height) : null;
       sel = -1; draw(); renderScore(r.ok ? null : 'Hittade inte tavlan. Ta en ny bild rakt framifrån där hela den svarta ytan syns, eller justera ringarna för hand.');
     }, 30);
   }
@@ -1011,6 +1033,7 @@ tr.click:hover td{background:#FBFAF7}
     if (gold) { const x = document.createElement('span'); x.className = 'chip gold'; x.textContent = '★ Guldserie'; $('chips').appendChild(x); }
     const msgs = [];
     if (err) msgs.push(['warn', err]);
+    if (!editing && cover && cover.ring > 1 && !(isC30() && cover.mm >= S.C30_R + 5)) msgs.push(['info', `Bilden visar ring ${cover.ring}–10. Har ett skott hamnat längre ut kommer det inte med – lägg till det för hand.`]);
     if (!editing && (s.typ === 'p15' ? partDone(s, b, d) : !!s.lanes[b])) msgs.push(['warn', `Bana ${b} har redan en sparad tavla i serie ${s.nr}. Spara ersätter den.`]);
     if (s.typ === 'p15' && d > 0 && !prev.length) msgs.push(['warn', `Del ${d} är inte sparad för den här banan, så appen kan inte skilja gamla hål från nya.`]);
     if (hits.length !== exp) msgs.push(['warn', `Hittade ${hits.length} ${prev.length ? 'nya ' : ''}skott men väntade ${exp}. ${hits.length < exp ? 'Tryck där ett skott saknas.' : 'Ta bort felaktiga träffar.'}`]);
@@ -1278,7 +1301,6 @@ tr.click:hover td{background:#FBFAF7}
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
       const v = $('vid'); v.srcObject = stream; await v.play();
       $('camRes').textContent = v.videoWidth + ' × ' + v.videoHeight;
-      if (Math.min(v.videoWidth / 550, v.videoHeight / 530) * 0.98 < 2) camMsg('Videon har låg upplösning här. Fungerar det dåligt, använd Fotografera i stället.');
       timer = setInterval(tick, 300);
     } catch(e) {
       camMsg('Kameran gick inte att starta. Tillåt kameran för sidan, eller använd Fotografera.');
@@ -1320,20 +1342,18 @@ tr.click:hover td{background:#FBFAF7}
     const q0 = S.quickDisc(sx.getImageData(0, 0, small.width, small.height), 360);
     const q = q0 && q0.support > 0.35 ? { cx: q0.cx / sc, cy: q0.cy / sc, r: q0.r / sc, sharp: q0.sharp } : null;
     if (!q) { history = []; drawGuide(null, vw, vh, false); camMsg('Rikta mot tavlan så att hela den svarta ytan syns.'); return; }
-    // Hela tavlan (55 × 53 cm) ska synas, så att skott i ringarna 6–1 kommer med.
-    // Den svarta ytan är 200 mm, så hela tavlan är 2,75 × dess bredd och 2,65 × dess höjd.
+    // Man kan zooma in på den svarta ytan (skarpare hål) eller ta med hela tavlan (skott i ringarna 6–1).
+    // Skalan bestäms av den svarta ytans kända storlek, 200 mm.
     const pxmm = q.r / 100;
-    const maxPx = Math.min(vw * 0.98 / 550, vh * 0.98 / 530);   // största skala där hela tavlan får plats
-    const tooFar = pxmm < maxPx * 0.75, tooClose = pxmm > maxPx * 1.04;
-    const inside = q.cx - 275 * pxmm > -0.02 * vw && q.cx + 275 * pxmm < 1.02 * vw && q.cy - 265 * pxmm > -0.02 * vh && q.cy + 265 * pxmm < 1.02 * vh;
-    // Upplösning: under ca 2 px/mm blir .22-hålen för små för att analysen ska vara säker
-    $('camRes').textContent = vw + ' × ' + vh + (maxPx < 2 ? ' · låg upplösning' : '');
+    const blackInside = q.cx - 1.08 * q.r > 0 && q.cx + 1.08 * q.r < vw && q.cy - 1.08 * q.r > 0 && q.cy + 1.08 * q.r < vh;
+    const cv = coverage(q, vw, vh);
+    $('camRes').textContent = vw + ' × ' + vh + ' · ' + (cv.ring <= 1 ? 'hela tavlan' : 'ring ' + cv.ring + '–10') + (pxmm < 4 ? ' · för långt bort' : '');
     history.push(q); if (history.length > 4) history.shift();
     const steady = history.length >= 3 && history.every(h => Math.hypot(h.cx - q.cx, h.cy - q.cy) < q.r * 0.04 && Math.abs(h.r - q.r) < q.r * 0.04);
     let msg, good = false;
-    if (tooClose) msg = 'Backa lite, så att hela tavlan syns i ramen.';
-    else if (tooFar) msg = 'Gå närmare, så att tavlan fyller bilden.';
-    else if (!inside) msg = 'Flytta mobilen så att hela tavlan syns.';
+    if (!blackInside && 2.16 * q.r > Math.min(vw, vh)) msg = 'Backa lite, så att hela den svarta ytan syns.';
+    else if (!blackInside) msg = 'Flytta mobilen så att hela den svarta ytan syns.';
+    else if (pxmm < 4) msg = 'Gå närmare. Har alla skott hamnat i det svarta räcker det att den svarta ytan fyller bilden.';
     else if (!steady) msg = 'Håll still…';
     else { good = true; msg = 'Bra! Tar bild…'; }
     drawGuide(q, vw, vh, good); camMsg(msg, good);
@@ -1355,7 +1375,7 @@ tr.click:hover td{background:#FBFAF7}
     frames.sort((a, b) => b.s - a.s);
     if (navigator.vibrate) { try { navigator.vibrate(60); } catch(e){} }
     closeCam(); fromVideo = true;
-    const c = frames[0].c, s = Math.min(1, 2000 / Math.max(c.width, c.height));
+    const c = frames[0].c, s = Math.min(1, 4000 / Math.max(c.width, c.height));
     const out = document.createElement('canvas'); out.width = Math.round(c.width * s); out.height = Math.round(c.height * s);
     out.getContext('2d').drawImage(c, 0, 0, out.width, out.height);
     img = out; editing = null; $('result').classList.remove('hidden');
