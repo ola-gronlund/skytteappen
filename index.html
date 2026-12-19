@@ -410,6 +410,40 @@ tr.click:hover td{background:#FBFAF7}
     return { cx, cy, r: Math.sqrt(C + cx * cx + cy * cy) };
   }
 
+  // Startgissning för den svarta ytan: den största runda mörka fläcken som inte når bildkanten.
+  // (Bakgrunden runt tavlan kan också vara mörk, så tyngdpunkten av alla mörka pixlar räcker inte.)
+  function seedDisc(G, T) {
+    const { g, w, h } = G;
+    const f = Math.max(1, Math.ceil(Math.max(w, h) / 240)), sw = Math.floor(w / f), sh = Math.floor(h / f);
+    const s = new Uint8Array(sw * sh);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      let sum = 0;
+      for (let yy = 0; yy < f; yy++) for (let xx = 0; xx < f; xx++) sum += g[(y * f + yy) * w + x * f + xx];
+      s[y * sw + x] = sum / (f * f) < T ? 1 : 0;
+    }
+    const lab = new Int32Array(sw * sh); let best = null, id = 0;
+    for (let i0 = 0; i0 < sw * sh; i0++) {
+      if (!s[i0] || lab[i0]) continue;
+      id++; const st = [i0]; lab[i0] = id;
+      let n = 0, minx = sw, maxx = 0, miny = sh, maxy = 0;
+      while (st.length) {
+        const j = st.pop(), x = j % sw, y = (j / sw) | 0; n++;
+        if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
+        if (x > 0 && s[j - 1] && !lab[j - 1]) { lab[j - 1] = id; st.push(j - 1); }
+        if (x < sw - 1 && s[j + 1] && !lab[j + 1]) { lab[j + 1] = id; st.push(j + 1); }
+        if (y > 0 && s[j - sw] && !lab[j - sw]) { lab[j - sw] = id; st.push(j - sw); }
+        if (y < sh - 1 && s[j + sw] && !lab[j + sw]) { lab[j + sw] = id; st.push(j + sw); }
+      }
+      if (minx === 0 || miny === 0 || maxx === sw - 1 || maxy === sh - 1) continue;
+      const bw = maxx - minx + 1, bh = maxy - miny + 1;
+      if (bw < 12 || bh < 12 || bw / bh > 1.3 || bh / bw > 1.3) continue;
+      const r = (bw + bh) / 4, fill = n / (Math.PI * r * r);
+      if (fill < 0.6 || fill > 1.15) continue;
+      if (!best || n > best.n) best = { n, cx: (minx + maxx + 1) / 2 * f, cy: (miny + maxy + 1) / 2 * f, r: r * f };
+    }
+    return best;
+  }
+
   // ---------- 1. Hitta svarta ytan ----------
   function findBlackDisc(G) {
     const { g, w, h } = G;
@@ -424,7 +458,9 @@ tr.click:hover td{background:#FBFAF7}
     const paper = light[Math.floor(light.length * 0.6)] || 200;
     const lightT = T + 0.45 * (paper - T);
     let cx0 = mx / cnt, cy0 = my / cnt;
-    const R0 = Math.sqrt(cnt / Math.PI);
+    let R0 = Math.sqrt(cnt / Math.PI);
+    const sd = seedDisc(G, T);
+    if (sd) { cx0 = sd.cx; cy0 = sd.cy; R0 = sd.r; }
     const run = Math.max(4, Math.round(R0 * 0.04));
     const pts = [];
     const N = 720;
@@ -547,33 +583,62 @@ tr.click:hover td{background:#FBFAF7}
   }
 
   // Tryck på det ljusa pappret utanför den svarta ytan (siffror 6 och 5, logotyper nere till vänster), i mm från mitten
-  const PRINT_ZONES = [[-63,112,15],[-100,108,18]];
+  // [x, y, radie, 1 = bara större fläckar än ett hål (en rund logotyp)]
+  const PRINT_ZONES = [[-63,112,15,1],[-100,108,18],[-107,-105,18],[-108,92,18],[109,87,16]];
   for (const rr of [112.5, 137.5, 162.5, 187.5, 212.5, 237.5]) PRINT_ZONES.push([0, rr, 10], [0, -rr, 10], [rr, 0, 10], [-rr, 0, 10]);
-  function inPrint(x, y) {
+  function inPrint(x, y, big) {
     if (Math.hypot(x, y) < 104) return false;
-    return PRINT_ZONES.some(([zx, zy, zr]) => Math.hypot(x - zx, y - zy) < zr);
+    // Ringsiffrorna står längs axlarna utanför den svarta ytan
+    if (Math.abs(x) < 9 || Math.abs(y) < 9) return true;
+    // Små markeringsstreck vid axlarnas ändar, utanför ettan
+    if (Math.hypot(x, y) > 240 && (Math.abs(x) < 22 || Math.abs(y) < 22)) return true;
+    // Logotyperna är större än ett hål: ett litet hål i samma område räknas
+    return PRINT_ZONES.some(([zx, zy, zr, onlyBig]) => (big || !onlyBig) && Math.hypot(x - zx, y - zy) < zr);
   }
 
   function findHoles(G, disc, navy, opts) {
     const { g, w, h } = G;
     const px = disc.r / BLACK_RADIUS_MM;
-    const maxR = disc.r * (opts.maxRadiusMm || 103) / BLACK_RADIUS_MM;
-    const coreT = navy * opts.coreRatio, deepT = navy * 0.25;
+    // Sök över hela tavlan ut till ring 1 (250 mm) plus en kulradie
+    const maxR = px * (opts.maxRadiusMm || 256);
+    const coreT = navy * opts.coreRatio;
     const x0 = Math.max(0, Math.floor(disc.cx - maxR)), x1 = Math.min(w, Math.ceil(disc.cx + maxR));
     const y0 = Math.max(0, Math.floor(disc.cy - maxR)), y1 = Math.min(h, Math.ceil(disc.cy + maxR));
     const core = new Uint8Array(w * h);
     const I = integral(g, w, h), bgR = Math.max(4, Math.round(8 * px)), sr = Math.round(0.3 * px);
+    // Integralbilder för bara de ljusa pixlarna (pappret), så att ett hål eller den svarta ytan inte drar ner bakgrunden
+    const T = disc.T, lm = new Float32Array(w * h), lv = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) if (g[i] >= T) { lm[i] = 1; lv[i] = g[i]; }
+    const IL = integral(lm, w, h), IV = integral(lv, w, h);
+    const inner = (BLACK_RADIUS_MM - 1.5) * px, outer = (BLACK_RADIUS_MM + 1.5) * px;
+    const lightBR = Math.max(4, Math.round(8 * px));
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      if (Math.hypot(x - disc.cx, y - disc.cy) > maxR) continue;
-      // Lätt utjämning (ca 0,3 mm) så att papprets struktur inte blir brus vid hög upplösning
+      const d = Math.hypot(x - disc.cx, y - disc.cy);
+      if (d > maxR) continue;
       const raw = g[y * w + x];
-      if (raw >= coreT * 1.6) continue;
+      if (d < inner) {
+        // Svarta ytan
+        if (raw >= coreT * 1.6) continue;
+        const v = sr > 0 ? boxMean(I, w, h, x, y, sr) : raw;
+        const bg = Math.max(navy * 0.6, boxMean(I, w, h, x, y, bgR));
+        const deepT = Math.min(bg * 0.25, 30);
+        if (raw < deepT) core[y * w + x] = 2;
+        else if (v < bg * opts.coreRatio) core[y * w + x] = 1;
+        continue;
+      }
+      // Ljusa pappret (och gränsen mot den svarta ytan): jämför med papprets egen ljushet
+      if (raw >= T) continue;
+      const frac = boxMean(IL, w, h, x, y, lightBR);
+      if (frac < 0.45) continue; // mörk bakgrund utanför tavlan eller den svarta ytan
+      const bgL = boxMean(IV, w, h, x, y, lightBR) / frac;
       const v = sr > 0 ? boxMean(I, w, h, x, y, sr) : raw;
-      const bg = Math.max(navy * 0.6, boxMean(I, w, h, x, y, bgR));
-      const deepT = Math.min(bg * 0.25, 30);
-      // Riktigt mörka pixlar räknas alltid; måttligt mörka bara om omgivningen också är mörk (inte enstaka brus)
-      if (raw < deepT) core[y * w + x] = 2;
-      else if (v < bg * opts.coreRatio) core[y * w + x] = 1;
+      if (d < outer) {
+        // Precis vid kanten: bara pixlar som är mörkare än trycket räknas
+        if (raw < Math.min(navy * 0.6, bgL * 0.3)) core[y * w + x] = 2;
+        continue;
+      }
+      if (raw < bgL * 0.4) core[y * w + x] = 2;
+      else if (v < bgL * 0.62) core[y * w + x] = 1;
     }
     // Slå ihop fragment: dilatera ca 1 mm
     const dr = Math.max(1, Math.round(1.0 * px));
@@ -603,12 +668,66 @@ tr.click:hover td{background:#FBFAF7}
       comps.push({ pts, n, coreN, deep, x: mx, y: my, l1: tr / 2 + q, l2: Math.max(tr / 2 - q, 1e-6), ang: 0.5 * Math.atan2(2 * cxy, cxx - cyy), bw: (maxx - minx + 1) / px, bh: (maxy - miny + 1) / px });
     }
     const mm2 = px * px;
+    // Typisk hålstorlek från runda, tydliga hål i den svarta ytan (används för att skilja hål från större tryck)
+    const preC = comps.filter(c => c.n / mm2 > 8 && c.n / mm2 < 400 && c.deep > 0.6 * c.coreN && c.deep / mm2 > 1 && Math.sqrt(c.l1 / c.l2) < 1.5 && Math.hypot(c.x - disc.cx, c.y - disc.cy) < inner).map(c => c.coreN).sort((a, b) => a - b);
+    const dS0 = preC.length >= 2 ? 2 * Math.sqrt(preC[Math.floor(preC.length / 2)] / mm2 / Math.PI) : opts.caliber * 0.65;
     const cand = comps.filter(c => {
       const areaMm = c.n / mm2, deepMm = c.deep / mm2;
       const elong = Math.sqrt(c.l1 / c.l2);
-      if (inPrint((c.x - disc.cx) / px, (c.y - disc.cy) / px)) return false;
-      return areaMm > 8 && areaMm < 400 && deepMm > 1.5 && elong < 3.5 && Math.max(c.bw, c.bh) < opts.caliber * 4;
+      if (inPrint((c.x - disc.cx) / px, (c.y - disc.cy) / px, Math.max(c.bw, c.bh) > 1.6 * dS0 + 1.5)) return false;
+      const light = Math.hypot(c.x - disc.cx, c.y - disc.cy) > outer;
+      return areaMm > (light ? 5 : 8) && areaMm < 400 && (light || c.coreN > 0.08 * c.n) && deepMm > 1.0 && deepMm > (light ? 0.3 : 0.45) * c.coreN / mm2 && elong < 3.5 && Math.max(c.bw, c.bh) < opts.caliber * 4;
     });
+    // Storleksgräns från ett typiskt hål i bilden, och stora klumpar måste vara mörka rakt igenom
+    // (överlappande hål är det, men ett hål ihopvuxet med en lapps skuggkant är det inte). De som faller bort får en ny chans nedan.
+    {
+      const rcs = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.coreN).sort((a, b) => a - b);
+      if (rcs.length >= 2) {
+        const sc = rcs[Math.floor(rcs.length / 2)], dS = 2 * Math.sqrt(sc / mm2 / Math.PI);
+        for (let i = cand.length - 1; i >= 0; i--) {
+          const c = cand[i];
+          const light = Math.hypot(c.x - disc.cx, c.y - disc.cy) > outer;
+          if (Math.max(c.bw, c.bh) > 6 * dS + 3 || (c.coreN > 2 * sc && c.deep < 0.65 * c.coreN)) cand.splice(i, 1);
+          // På det ljusa pappret sitter hålen oftast var för sig: långa eller stora fläckar är skuggor från lappar
+          else if (light && (Math.sqrt(c.l1 / c.l2) > 2.5 || Math.max(c.bw, c.bh) > 3.5 * dS + 3)) cand.splice(i, 1);
+        }
+      }
+    }
+    // Ett hål som ligger an mot en lapp kan växa ihop med lappens skuggkant till en lång form.
+    // Leta då efter en rund, riktigt mörk kärna inuti formen.
+    {
+      const okDeep = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.deep).sort((a, b) => a - b);
+      const sDeep = okDeep.length ? okDeep[Math.floor(okDeep.length / 2)] : Math.PI * Math.pow(opts.caliber * 0.3, 2) * mm2;
+      for (const c of comps) {
+        if (cand.includes(c) || c.deep < sDeep * 0.4 || c.n / mm2 > 1500) continue;
+        if (inPrint((c.x - disc.cx) / px, (c.y - disc.cy) / px, true)) continue;
+        if (c.deep < 0.6 * c.coreN) continue;
+        const P = c.pts, set = new Map();
+        for (let q = 0; q < P.length; q += 2) { const i = P[q + 1] * w + P[q]; if (core[i] === 2) set.set(i, 0); }
+        let bid = 0;
+        for (const [i0, l0] of set) {
+          if (l0) continue;
+          bid++; const st = [i0]; set.set(i0, bid);
+          let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, pts = [];
+          while (st.length) {
+            const j = st.pop(), jx = j % w, jy = (j / w) | 0;
+            n++; sx += jx; sy += jy; sxx += jx * jx; syy += jy * jy; sxy += jx * jy; pts.push(jx, jy);
+            for (const nb of [j - 1, j + 1, j - w, j + w]) if (set.get(nb) === 0) { set.set(nb, bid); st.push(nb); }
+          }
+          if (n < sDeep * 0.4 || n > sDeep * 2.5) continue;
+          const mx = sx / n, my = sy / n, cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
+          const tr = cxx + cyy, det = cxx * cyy - cxy * cxy, qq = Math.sqrt(Math.max(0, tr * tr / 4 - det));
+          const l1 = tr / 2 + qq, l2 = Math.max(tr / 2 - qq, 1e-6);
+          if (Math.sqrt(l1 / l2) > 1.8) continue;
+          cand.push({ pts, n: n * 2.5, coreN: n, deep: n, x: mx, y: my, l1, l2, ang: 0, bw: 0, bh: 0, sub: true });
+        }
+      }
+    }
+    // Ljusa ytan: ett hål har papper runt sig. Mitt i en mörk lapp eller utanför tavlan finns inget papper.
+    for (let i = cand.length - 1; i >= 0; i--) {
+      const c = cand[i], d = Math.hypot(c.x - disc.cx, c.y - disc.cy);
+      if (d > outer && boxMean(IL, w, h, Math.round(c.x), Math.round(c.y), lightBR) < 0.45) cand.splice(i, 1);
+    }
     const roundAreas = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.n).sort((a, b) => a - b);
     let single = roundAreas.length >= 2 ? roundAreas[Math.floor(roundAreas.length / 2)] : Math.PI * Math.pow(opts.caliber / 2 + 1, 2) * mm2;
     const roundCores = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.coreN).sort((a, b) => a - b);
@@ -619,6 +738,8 @@ tr.click:hover td{background:#FBFAF7}
       const kE = elong < 2.1 ? 1 : elong < 3.0 ? 2 : 3;
       const kA = Math.max(1, Math.round(c.n / single));
       let k = Math.min(kE, Math.max(kA, kE > 1 ? 2 : 1));
+      // Ett avlångt hål som inte är större än ett vanligt hål är ett trasigt hål (t.ex. med en pappersflik), inte två skott
+      if (k > 1 && c.n < single * 1.35 && (!singleCore || c.coreN < singleCore * 1.35)) k = 1;
       // Ett stort, runt hål kan vara flera skott i samma hål: jämför den mörka kärnan med ett enskilt hål
       // Överlappande hål river upp mer papper än enskilda, så kärnan växer snabbare än antalet skott: räkna med roten ur förhållandet
       if (singleCore) { const kC = Math.round(Math.sqrt(c.coreN / singleCore)); if (kC >= 2) k = Math.max(k, Math.min(4, kC)); }
@@ -641,14 +762,73 @@ tr.click:hover td{background:#FBFAF7}
     }
     const rc = cand.filter(c => Math.sqrt(c.l1 / c.l2) < 1.5).map(c => c.coreN).sort((a, b) => a - b);
     const coreMm2 = rc.length ? rc[Math.floor(rc.length / 2)] / mm2 : 0;
+    if (opts.debugComps) opts.debugComps.push(...comps.map(c => ({ x: c.x, y: c.y, area: c.n / mm2, core: c.coreN / mm2, deep: c.deep / mm2, elong: Math.sqrt(c.l1 / c.l2), bw: c.bw, bh: c.bh, cand: cand.includes(c), print: inPrint((c.x - disc.cx) / px, (c.y - disc.cy) / px, true) })));
     return { hits, single: single / mm2, coreMm2, nRound: rc.length, comps: cand.length };
+  }
+
+
+  // ---------- 2b. Lokal ringkontroll ----------
+  // Bilden är sällan helt rak framifrån, och tavlans mitt kan sitta lite snett. Mät därför den närmaste
+  // tryckta ringlinjen bredvid varje hål och räkna avståndet till den i stället för till den idealiska cirkeln.
+  function bilinear(g, w, h, x, y) {
+    const x0 = Math.floor(x), y0 = Math.floor(y);
+    if (x0 < 0 || y0 < 0 || x0 >= w - 1 || y0 >= h - 1) return -1;
+    const fx = x - x0, fy = y - y0, i = y0 * w + x0;
+    return g[i] * (1 - fx) * (1 - fy) + g[i + 1] * fx * (1 - fy) + g[i + w] * (1 - fx) * fy + g[i + w + 1] * fx * fy;
+  }
+  function localAdjust(G, disc, navy, hx, hy, caliber) {
+    const { g, w, h } = G;
+    const px = disc.r / BLACK_RADIUS_MM;
+    const dx = hx - disc.cx, dy = hy - disc.cy, dpx = Math.hypot(dx, dy);
+    if (dpx < 1) return 0;
+    const dmm = dpx / px, e = dmm - caliber / 2;
+    // Närmaste ringgräns
+    const radii = [12.5]; for (let r = 25; r <= 250; r += 25) radii.push(r);
+    let R = radii[0]; for (const r of radii) if (Math.abs(e - r) < Math.abs(e - R)) R = r;
+    if (Math.abs(e - R) > 6) return 0;
+    const ux = dx / dpx, uy = dy / dpx, nx = -uy, ny = ux;
+    const contrast = (disc.paper - navy);
+    const pts = [];
+    // Mät linjen på båda sidor om hålet, en bit utanför hålets kant
+    for (const side of [-1, 1]) for (const off of [caliber / 2 + 3, caliber / 2 + 4.5, caliber / 2 + 6, caliber / 2 + 8]) {
+      const ox = hx + nx * side * off * px - ux * (dmm - R) * px, oy = hy + ny * side * off * px - uy * (dmm - R) * px;
+      // ox,oy ligger nu ungefär på den förväntade linjen; sök längs den radiella riktningen
+      let best = -Infinity, bt = 0;
+      const win = 3, k = 0.8 * px, step = 0.25;
+      for (let t = -win * px; t <= win * px; t += step) {
+        const x = ox + ux * t, y = oy + uy * t;
+        const v = bilinear(g, w, h, x, y), a = bilinear(g, w, h, x - ux * k, y - uy * k), b = bilinear(g, w, h, x + ux * k, y + uy * k);
+        if (v < 0 || a < 0 || b < 0) { best = -Infinity; break; }
+        let sc;
+        if (R < 100) sc = v - (a + b) / 2;          // vit linje på svart
+        else if (R === 100) sc = b - a;              // kanten svart -> ljust
+        else sc = (a + b) / 2 - v;                   // mörk linje på ljust papper
+        if (sc > best) { best = sc; bt = t; }
+      }
+      const need = R === 100 ? contrast * 0.4 : contrast * 0.12;
+      if (best < need) continue;
+      const lx = ox + ux * bt, ly = oy + uy * bt;
+      pts.push(Math.hypot(lx - disc.cx, ly - disc.cy));
+    }
+    if (pts.length < 4) return 0;
+    pts.sort((a, b) => a - b);
+    let med = pts.length % 2 ? pts[(pts.length - 1) / 2] : (pts[pts.length / 2 - 1] + pts[pts.length / 2]) / 2;
+    // Kräv att mätningarna stämmer överens (en sliten pappersflik kan se ut som en linje)
+    const good = pts.filter(p => Math.abs(p - med) < 0.5 * px);
+    if (good.length < 4) return 0;
+    med = good.reduce((a, b) => a + b, 0) / good.length;
+    // Mätpunkterna ligger lite vid sidan av hålets radie: korrigera för det (de ligger på samma cirkel)
+    const adj = R - med / px; // hur mycket modellens avstånd ska flyttas
+    if (Math.abs(adj) > 4) return 0;
+    return Math.round(adj * 100) / 100;
   }
 
   // ---------- 3. Poäng ----------
   function scoreHit(hit, disc, caliber) {
     const pxPerMm = disc.r / BLACK_RADIUS_MM;
-    const d = Math.hypot(hit.x - disc.cx, hit.y - disc.cy) / pxPerMm; // mm från mitten
-    const e = d - caliber / 2; // närmaste kant på kulhålet
+    const d = Math.hypot(hit.x - disc.cx, hit.y - disc.cy) / pxPerMm + (hit.adj || 0); // mm från mitten, justerat mot den uppmätta ringlinjen
+    // Närmaste kant på kulhålet. Ringgränsen ligger i linjens ytterkant (linjen räknas till den högre ringen), ca 0,25 mm utanför dess mitt.
+    const e = d - caliber / 2 - 0.25;
     let k = Math.ceil(e / RING_STEP_MM); if (k < 1) k = 1;
     let score = 11 - k; if (score < 0) score = 0;
     const x = score === 10 && e <= X_RADIUS_MM;
@@ -687,11 +867,14 @@ tr.click:hover td{background:#FBFAF7}
     const ref = refineWithRings(G, disc0, navy);
     const disc = Object.assign({}, disc0, { cx: ref.cx, cy: ref.cy, r: ref.r });
     const H = findHoles(G, disc, navy, opts);
+    if (opts.debugComps) opts.debugComps.forEach(c => { c.x /= G.scale; c.y /= G.scale; });
     const inv = 1 / G.scale;
+    const hd = H.nRound ? 2 * Math.sqrt(H.coreMm2 / Math.PI) : 0;
+    const adjCal = opts.scoreCaliber || (hd > 0 ? (hd < 5 ? 5.6 : 9.0) : opts.caliber);
     return {
       ok: true,
       disc: { cx: disc.cx * inv, cy: disc.cy * inv, r: disc.r * inv },
-      hits: H.hits.map(hh => ({ x: hh.x * inv, y: hh.y * inv, merged: hh.merged })),
+      hits: H.hits.map(hh => ({ x: hh.x * inv, y: hh.y * inv, merged: hh.merged, adj: localAdjust(G, disc, navy, hh.x, hh.y, adjCal) })),
       holeDiamMm: H.nRound ? 2 * Math.sqrt(H.coreMm2 / Math.PI) : 0, nRound: H.nRound, debug: { navy, rings: ref.rings, single: H.single, disc0: { cx: disc0.cx * inv, cy: disc0.cy * inv, r: disc0.r * inv } }
     };
   }
@@ -933,7 +1116,7 @@ tr.click:hover td{background:#FBFAF7}
           const mx = (h.x - disc.cx) / px, my = (h.y - disc.cy) / px;
           let best = -1, bd = Infinity;
           prev.forEach((p, i) => { if (used.has(i)) return; const d = Math.hypot(p.mx - mx, p.my - my); if (d < tol && d < bd) { bd = d; best = i; } });
-          if (best >= 0) used.add(best); else hits.push({ x: h.x, y: h.y, merged: h.merged });
+          if (best >= 0) used.add(best); else hits.push({ x: h.x, y: h.y, merged: h.merged, adj: h.adj || 0 });
         });
       }
       cover = r.ok ? coverage(disc, img.width, img.height) : null;
@@ -1070,7 +1253,7 @@ tr.click:hover td{background:#FBFAF7}
   $('cv').addEventListener('pointermove', e => {
     if (!drag) return;
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
-    if (drag.moved) { if (!drag.snap) { snapshot(); drag.snap = true; } const p = toImg(e); hits[drag.i].x = p.x; hits[drag.i].y = p.y; hits[drag.i].merged = 0; draw(); renderScore(); }
+    if (drag.moved) { if (!drag.snap) { snapshot(); drag.snap = true; } const p = toImg(e); hits[drag.i].x = p.x; hits[drag.i].y = p.y; hits[drag.i].merged = 0; hits[drag.i].adj = 0; draw(); renderScore(); }
   });
   $('cv').addEventListener('pointerup', () => { drag = null; });
   $('del').onclick = () => { if (sel >= 0) { snapshot(); hits.splice(sel, 1); sel = -1; draw(); renderScore(); } };
@@ -1098,7 +1281,7 @@ tr.click:hover td{background:#FBFAF7}
     const imgKey = [pass.start, lag, s.nr, bana, d].join('-');
     const rec = { inside: c.inside, expected: expected(), total: c.total, n: hits.length, at: Date.now(), cal: String(cal()), imgKey,
       disc: { cx: (disc.cx - x0) * f, cy: (disc.cy - y0) * f, r: disc.r * f },
-      hits: hits.map(h => ({ x: (h.x - x0) * f, y: (h.y - y0) * f })) };
+      hits: hits.map(h => h.adj ? { x: (h.x - x0) * f, y: (h.y - y0) * f, adj: h.adj } : { x: (h.x - x0) * f, y: (h.y - y0) * f }) };
     await imgPut(imgKey, crop.toDataURL('image/jpeg', 0.75));
     if (s.typ === 'p15') { const row = s.lanes[bana] || { series: [] }; row.series[d] = rec; s.lanes[bana] = row; }
     else s.lanes[bana] = rec;
@@ -1278,7 +1461,7 @@ tr.click:hover td{background:#FBFAF7}
       im.onload = () => {
         const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
         img = c; editing = { serie: s, bana: b, del: d, typ: s.typ }; recCal = parseFloat(rec.cal) || null;
-        disc = Object.assign({}, rec.disc); hits = rec.hits.map(h => ({ x: h.x, y: h.y })); sel = -1;
+        disc = Object.assign({}, rec.disc); hits = rec.hits.map(h => h.adj ? { x: h.x, y: h.y, adj: h.adj } : { x: h.x, y: h.y }); sel = -1;
         loadPrev(); $('result').classList.remove('hidden'); draw(); renderScore();
         $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
       };
