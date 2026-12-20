@@ -57,6 +57,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
 th{font-size:12px;color:var(--muted);font-weight:600}
 td.s{font-family:'Barlow Semi Condensed',sans-serif;font-weight:700;font-size:17px;text-align:right}
+.peek{position:absolute;right:10px;bottom:10px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(20,22,28,.72);color:#fff;display:flex;align-items:center;justify-content:center;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.peek.on{background:#FF8A00;color:#14161C}
+.zreset{position:absolute;left:10px;bottom:10px;min-height:44px;padding:0 14px;border-radius:22px;border:0;background:rgba(20,22,28,.72);color:#fff;font:600 14px/1 Inter,sans-serif}
 .spin{display:none;position:absolute;inset:0;align-items:center;justify-content:center;background:rgba(245,244,240,.8);font-weight:600}
 .hidden{display:none!important}
 h2{font-family:'Barlow Semi Condensed',sans-serif;font-size:18px;margin:0}
@@ -242,6 +245,8 @@ tr.click:hover td{background:#FBFAF7}
     <div id="msg"></div>
     <div id="stage">
       <canvas id="cv" aria-label="Tavlan med markerade träffar" role="img"></canvas>
+      <button class="peek" id="peek" type="button" aria-label="Håll inne för att se bilden utan markeringar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg></button>
+      <button class="zreset hidden" id="zreset" type="button">Visa hela</button>
       <div class="spin" id="spin">Analyserar…</div>
     </div>
     <p class="hint" id="hint"></p>
@@ -950,6 +955,11 @@ tr.click:hover td{background:#FBFAF7}
     return { mm, ring };
   }
   let img = null, disc = null, hits = [], prev = [], sel = -1, showRings = true, view = null, drag = null;
+  // Inzoomning i bilden (nyp med två fingrar eller dubbeltryck) och att tillfälligt dölja markeringarna
+  let zoom = { z: 1, cx: 0, cy: 0 }, peeking = false, pan = null, tapAt = null;
+  const pointers = new Map();
+  function resetZoom(){ zoom = { z: 1, cx: 0, cy: 0 }; pinch = null; pan = null; }
+  let pinch = null;
   let detCal = null, recCal = null;
   const series = () => pass.lag[lag];
   const selNr = { 1: null, 2: null };
@@ -1070,7 +1080,7 @@ tr.click:hover td{background:#FBFAF7}
   };
   $('kaliber').onchange = () => { renderScore(); draw(); };
 
-  function closeResult(){ undoStack = []; if ($('undo')) $('undo').disabled = true; if ($('add')) setAdd(false); recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; $('result').classList.add('hidden'); }
+  function closeResult(){ resetZoom(); undoStack = []; if ($('undo')) $('undo').disabled = true; if ($('add')) setAdd(false); recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; $('result').classList.add('hidden'); }
   $('cancel').onclick = () => { closeResult(); renderSerie(); };
 
   // Tidigare delseriers hål i en 15-skottsserie (lagas inte mellan delarna), i mm från mitten
@@ -1098,6 +1108,7 @@ tr.click:hover td{background:#FBFAF7}
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function analyze(){
+    resetZoom();
     $('spin').style.display = 'flex';
     setTimeout(() => {
       const data = img.getContext('2d').getImageData(0, 0, img.width, img.height);
@@ -1133,12 +1144,21 @@ tr.click:hover td{background:#FBFAF7}
     let half = disc.r * (isC30() ? 1.62 : 1.12);
     hits.forEach(h => { half = Math.max(half, Math.hypot(h.x - disc.cx, h.y - disc.cy) + disc.r * 0.15); });
     half = Math.min(half, disc.r * 2.7);
-    view = { x0: disc.cx - half, y0: disc.cy - half, size: half * 2 };
+    const base = { x0: disc.cx - half, y0: disc.cy - half, size: half * 2 };
+    if (zoom.z > 1) {
+      const size = base.size / zoom.z;
+      const x0 = Math.min(base.x0 + base.size - size, Math.max(base.x0, zoom.cx - size / 2));
+      const y0 = Math.min(base.y0 + base.size - size, Math.max(base.y0, zoom.cy - size / 2));
+      view = { x0, y0, size, base };
+      zoom.cx = x0 + size / 2; zoom.cy = y0 + size / 2;
+    } else view = { x0: base.x0, y0: base.y0, size: base.size, base };
+    $('zreset').classList.toggle('hidden', zoom.z <= 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
     const k = cv.width / view.size, ctx = cv.getContext('2d');
     ctx.fillStyle = '#E4E1D6'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.drawImage(img, view.x0, view.y0, view.size, view.size, 0, 0, cv.width, cv.height);
     const px = disc.r / 100, cx = (disc.cx - view.x0) * k, cy = (disc.cy - view.y0) * k;
+    if (peeking) return; // bara bilden, utan några markeringar
     if (showRings) {
       ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = 'rgba(80,220,120,.9)';
       for (const mm of [12.5, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250]) { ctx.beginPath(); ctx.arc(cx, cy, mm * px * k, 0, Math.PI * 2); ctx.stroke(); }
@@ -1158,16 +1178,17 @@ tr.click:hover td{background:#FBFAF7}
     if (g) { ctx.beginPath(); ctx.moveTo((hits[g.i].x - view.x0) * k, (hits[g.i].y - view.y0) * k); ctx.lineTo((hits[g.j].x - view.x0) * k, (hits[g.j].y - view.y0) * k); ctx.lineWidth = 2 * dpr; ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeStyle = 'rgba(242,163,58,.95)'; ctx.stroke(); ctx.setLineDash([]); }
     hits.forEach((h, i) => {
       const s = evalHit(h);
-      const hx = (h.x - view.x0) * k, hy = (h.y - view.y0) * k, hr = Math.max(cal() / 2 * px * k, 6 * dpr);
+      // Konturen är lika stor som kulan (en mätmall): nuddar den ringlinjen räknas den högre ringen
+      const hx = (h.x - view.x0) * k, hy = (h.y - view.y0) * k, hr = Math.max(cal() / 2 * px * k, 5 * dpr);
+      const col = isC30() ? (s.hit ? '#34C759' : '#FF453A') : '#FF8A00';
       ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2);
-      ctx.lineWidth = (i === sel ? 4 : 2.5) * dpr;
-      ctx.strokeStyle = i === sel ? '#FFFFFF' : isC30() ? (s.hit ? '#34C759' : '#FF453A') : (s.unsure ? '#FFC067' : '#F2A33A');
-      ctx.stroke();
+      ctx.lineWidth = (i === sel ? 3.5 : 1.5) * dpr; ctx.strokeStyle = col; ctx.stroke();
+      if (i === sel) { ctx.beginPath(); ctx.arc(hx, hy, hr + 3 * dpr, 0, Math.PI * 2); ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = '#FFFFFF'; ctx.stroke(); }
       if (s.unsure && i !== sel) { ctx.setLineDash([4 * dpr, 3 * dpr]); ctx.beginPath(); ctx.arc(hx, hy, hr + 5 * dpr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
       const label = shotLabelC(s, isC30());
       if (isC30() && s.hit) return;
       ctx.font = `700 ${13 * dpr}px Inter, sans-serif`;
-      const tw = ctx.measureText(label).width + 8 * dpr, tx = hx + hr + 3 * dpr, ty = hy - hr - 16 * dpr;
+      const tw = ctx.measureText(label).width + 8 * dpr, tx = hx + hr + 6 * dpr, ty = hy - hr - 20 * dpr;
       ctx.fillStyle = 'rgba(20,22,28,.85)'; ctx.fillRect(tx, ty, tw, 17 * dpr);
       ctx.fillStyle = '#FFFFFF'; ctx.fillText(label, tx + 4 * dpr, ty + 13 * dpr);
     });
@@ -1224,7 +1245,7 @@ tr.click:hover td{background:#FBFAF7}
     if (!msgs.length) msgs.push(['ok', 'Allt ser rimligt ut.']);
     $('msg').innerHTML = '';
     msgs.forEach(([cls, t]) => { const x = document.createElement('div'); x.className = cls; x.textContent = t; $('msg').appendChild(x); });
-    $('hint').textContent = 'Tryck på en träff för att markera den. Dra en markerad träff för att flytta den. Saknas ett skott: tryck på + Lägg till och sedan på hålet. Den streckade linjen visar träffbilden.' + (prev.length ? ' Grå ringar är hål från tidigare delar och räknas inte.' : '');
+    $('hint').textContent = 'Tryck på en träff för att markera den. Dra en markerad träff för att flytta den. Saknas ett skott: tryck på + Lägg till och sedan på hålet. Den streckade linjen visar träffbilden. Nyp med två fingrar eller dubbeltryck för att zooma. Håll inne ögat för att se bilden utan markeringar.' + (prev.length ? ' Grå ringar är hål från tidigare delar och räknas inte.' : '');
     $('shots').innerHTML = '';
     const order = isC30() ? (x => x.hit ? 1 : 0) : (x => x.score + (x.isX ? .5 : 0));
     c.sc.slice().sort((a, b2) => order(b2) - order(a)).forEach(x => { const sp = document.createElement('span'); sp.className = 'shot' + (x.unsure ? ' u' : ''); sp.textContent = shotLabelC(x, isC30()); $('shots').appendChild(sp); });
@@ -1237,8 +1258,39 @@ tr.click:hover td{background:#FBFAF7}
   // och en träff flyttas bara om den redan är markerad när man drar.
   function snapshot(){ undoStack.push(JSON.stringify(hits)); if (undoStack.length > 30) undoStack.shift(); $('undo').disabled = false; }
   function setAdd(on){ addMode = on; $('add').setAttribute('aria-pressed', on); $('add').classList.toggle('dark', on); $('add').textContent = on ? 'Tryck på tavlan…' : '+ Lägg till'; $('cv').style.cursor = on ? 'crosshair' : 'default'; }
+  function pinchState(){
+    const [a, b] = [...pointers.values()], r = $('cv').getBoundingClientRect();
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), fx: (mx - r.left) / r.width, fy: (my - r.top) / r.height };
+  }
+  function zoomTo(z, fx, fy, ix, iy){
+    // Håll bildpunkten (ix, iy) kvar under fingrarna (andel fx, fy av rutan)
+    const b = view.base; z = Math.min(8, Math.max(1, z));
+    const size = b.size / z;
+    zoom = { z, cx: ix - fx * size + size / 2, cy: iy - fy * size + size / 2 };
+    draw();
+  }
   $('cv').addEventListener('pointerdown', e => {
     if (!view) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      // Två fingrar: zooma, och avbryt det första fingrets markering eller flytt
+      if (drag && drag.snap && undoStack.length) { hits = JSON.parse(undoStack.pop()); $('undo').disabled = !undoStack.length; }
+      drag = null; pan = null; tapAt = null;
+      const st = pinchState();
+      pinch = { d0: st.d, z0: zoom.z, ix: view.x0 + st.fx * view.size, iy: view.y0 + st.fy * view.size };
+      $('cv').setPointerCapture(e.pointerId);
+      return;
+    }
+    if (pointers.size > 2) return;
+    // Dubbeltryck (utan att lägga till): zooma in där, eller tillbaka till hela tavlan
+    const now = Date.now();
+    if (!addMode && tapAt && now - tapAt.t < 320 && Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) < 30) {
+      tapAt = null; const r = $('cv').getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+      if (zoom.z > 1) { resetZoom(); draw(); } else zoomTo(3, fx, fy, view.x0 + fx * view.size, view.y0 + fy * view.size);
+      return;
+    }
+    tapAt = { t: now, x: e.clientX, y: e.clientY };
     const p = toImg(e), hitR = Math.max(cal() / 2 * disc.r / 100, 18 * p.scale);
     if (addMode) {
       snapshot(); hits.push({ x: p.x, y: p.y, manual: true }); sel = hits.length - 1; setAdd(false);
@@ -1247,15 +1299,38 @@ tr.click:hover td{background:#FBFAF7}
     let best = -1, bd = Infinity;
     hits.forEach((h, i) => { const d = Math.hypot(h.x - p.x, h.y - p.y); if (d < hitR * 1.6 && d < bd) { bd = d; best = i; } });
     if (best >= 0 && best === sel) { drag = { i: best, sx: e.clientX, sy: e.clientY, moved: false, snap: false }; $('cv').setPointerCapture(e.pointerId); }
-    else sel = best;
+    else {
+      sel = best;
+      // Inzoomad: dra med ett finger på en tom yta för att flytta bilden
+      if (best < 0 && zoom.z > 1) { pan = { sx: e.clientX, sy: e.clientY, cx: zoom.cx, cy: zoom.cy }; $('cv').setPointerCapture(e.pointerId); }
+    }
     draw(); renderScore();
   });
   $('cv').addEventListener('pointermove', e => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size === 2) { const st = pinchState(); zoomTo(pinch.z0 * st.d / Math.max(10, pinch.d0), st.fx, st.fy, pinch.ix, pinch.iy); return; }
+    if (pan) { const r = $('cv').getBoundingClientRect(), f = view.size / r.width; zoom.cx = pan.cx - (e.clientX - pan.sx) * f; zoom.cy = pan.cy - (e.clientY - pan.sy) * f; if (Math.hypot(e.clientX - pan.sx, e.clientY - pan.sy) > 6) tapAt = null; draw(); return; }
     if (!drag) return;
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
     if (drag.moved) { if (!drag.snap) { snapshot(); drag.snap = true; } const p = toImg(e); hits[drag.i].x = p.x; hits[drag.i].y = p.y; hits[drag.i].merged = 0; hits[drag.i].adj = 0; draw(); renderScore(); }
   });
-  $('cv').addEventListener('pointerup', () => { drag = null; });
+  function endPointer(e){
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pointers.size) { drag = null; pan = null; if (zoom.z < 1.05 && zoom.z !== 1) { resetZoom(); draw(); } }
+  }
+  $('cv').addEventListener('pointerup', endPointer);
+  $('cv').addEventListener('pointercancel', endPointer);
+  $('zreset').onclick = () => { resetZoom(); draw(); };
+  // Håll inne ögat: visa bara bilden så länge fingret ligger kvar
+  const peekOn = e => { e.preventDefault(); peeking = true; $('peek').classList.add('on'); draw(); };
+  const peekOff = () => { if (!peeking) return; peeking = false; $('peek').classList.remove('on'); draw(); };
+  $('peek').addEventListener('pointerdown', peekOn);
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => $('peek').addEventListener(t, peekOff));
+  $('peek').addEventListener('contextmenu', e => e.preventDefault());
+  $('peek').addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!peeking) peekOn(e); } });
+  $('peek').addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') peekOff(); });
+  $('peek').addEventListener('blur', peekOff);
   $('del').onclick = () => { if (sel >= 0) { snapshot(); hits.splice(sel, 1); sel = -1; draw(); renderScore(); } };
   $('add').onclick = () => setAdd(!addMode);
   $('undo').onclick = () => { if (!undoStack.length) return; hits = JSON.parse(undoStack.pop()); sel = -1; $('undo').disabled = !undoStack.length; draw(); renderScore(); };
@@ -1460,7 +1535,7 @@ tr.click:hover td{background:#FBFAF7}
       const im = new Image();
       im.onload = () => {
         const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
-        img = c; editing = { serie: s, bana: b, del: d, typ: s.typ }; recCal = parseFloat(rec.cal) || null;
+        img = c; resetZoom(); editing = { serie: s, bana: b, del: d, typ: s.typ }; recCal = parseFloat(rec.cal) || null;
         disc = Object.assign({}, rec.disc); hits = rec.hits.map(h => h.adj ? { x: h.x, y: h.y, adj: h.adj } : { x: h.x, y: h.y }); sel = -1;
         loadPrev(); $('result').classList.remove('hidden'); draw(); renderScore();
         $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
