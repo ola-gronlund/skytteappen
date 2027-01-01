@@ -1,0 +1,62 @@
+/* Layout för appen. Färger, text och mått kommer från og-design. */
+.hidden { display: none !important; }
+main, .bar, #detail .inner { max-width: 32.5rem; margin: 0 auto; }
+main { padding: max(1rem, env(safe-area-inset-top)) max(.875rem, env(safe-area-inset-right)) calc(7rem + env(safe-area-inset-bottom)) max(.875rem, env(safe-area-inset-left)); }
+h1 { margin: 0; font: var(--sys-text-heading); letter-spacing: var(--sys-tracking-heading); overflow-wrap: anywhere; }
+h1:focus { outline: none; }
+h2 { margin: 0 0 .75rem; font: var(--sys-text-title); }
+p { margin: 0; }
+section { border-top: var(--sys-border-line) solid var(--sys-color-border-default); padding: 1.25rem 0; }
+section > * + * { margin-top: .75rem; }
+.muted, #progText, #resSerie, #camSerie, #dSub, #listInfo { font: var(--sys-text-small); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding-bottom: .5rem; }
+.teams { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font: var(--sys-text-small); }
+.notes { display: grid; gap: .5rem; } .notes:not(:empty) { margin: .5rem 0 .75rem; }
+.parts, .tools, .tabs { display: flex; flex-wrap: wrap; gap: .5rem; } .parts { margin-bottom: .75rem; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .75rem; align-items: start; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; padding: .625rem 0 1.25rem; border-top: var(--sys-border-line) solid var(--sys-color-border-default); }
+#listInfo { padding-bottom: .5rem; }
+.bar { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; padding: .625rem .875rem max(1rem, env(safe-area-inset-bottom)); background: var(--sys-color-bg-page); border-top: var(--sys-border-line) solid var(--sys-color-border-default); }
+.bar.two:not(.hidden) { display: grid; grid-template-columns: 1fr 1fr; gap: .625rem; }
+/* Hög förstoring eller liggande telefon: låt fältet följa med sidan så att det inte täcker innehållet */
+@media (max-height: 30rem) { .bar { position: static; } main { padding-bottom: 1rem; } }
+
+.who { display: flex; align-items: center; gap: .75rem; }
+.who > div { flex: 1; min-width: 0; } .who h1, .title { font: var(--sys-text-title); overflow-wrap: anywhere; }
+#result > * + * { margin-top: .875rem; }
+.shots { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem; }
+#stage { position: relative; border-radius: var(--sys-radius-field); overflow: hidden; background: #E4E1D6; touch-action: none; }
+#cv { display: block; width: 100%; height: auto; }
+.peek { position: absolute; right: .625rem; bottom: .625rem; width: 3.5rem; height: 3.5rem; border-radius: 50%; border: 2px solid #fff; background: #000; color: #fff; display: grid; place-content: center; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.peek.on { background: #F2A33A; color: #000; }
+.peek:focus-visible { outline: 4px solid #000; outline-offset: 2px; box-shadow: 0 0 0 8px #fff; }
+#spin { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: var(--sys-color-bg-page); font: var(--sys-text-title); }
+#addHelp, #moveHit { display: grid; gap: .5rem; justify-items: start; }
+summary { min-height: 3rem; display: flex; align-items: center; gap: .5rem; cursor: pointer; font: var(--sys-text-small-strong); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+details > * + * { margin-top: .5rem; }
+
+dialog { border: 0; padding: 0; color: inherit; background: var(--sys-color-bg-page); }
+dialog.full { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; }
+dialog.sheet { width: min(calc(100% - 1.75rem), 28rem); padding: 1.5rem; border: var(--sys-border-control) solid var(--sys-color-border-default); border-radius: var(--sys-radius-dialog); }
+dialog.sheet > * + * { margin-top: 1rem; } #bytNote:empty { display: none; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+#detail .inner { padding: max(1rem, env(safe-area-inset-top)) .875rem max(2.5rem, env(safe-area-inset-bottom)); }
+#detail h1 { margin-top: 1rem; } #dBody > * { margin-top: 1.25rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .75rem; margin: 0; }
+.stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; } .stats dt { font: var(--sys-text-small); } .stats dd { margin: 0; font: var(--sys-text-total); }
+.srow { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: .75rem; align-items: center; width: 100%; min-height: 4rem; padding: .5rem 0; border: 0; border-top: var(--sys-border-line) solid var(--sys-color-border-default); background: none; color: inherit; font: var(--sys-text-small); text-align: left; cursor: pointer; }
+.srow strong { font: var(--sys-text-title); } .srow b { display: block; font: var(--sys-text-small-strong); } .srow:disabled { cursor: default; }
+.card { border-top: var(--sys-border-line) solid var(--sys-color-border-default); padding-top: 1rem; } .card > * + * { margin-top: .75rem; }
+.tally { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0 1.5rem; } .tally div { display: flex; justify-content: space-between; padding: .375rem 0; border-bottom: var(--sys-border-line) solid var(--sys-color-border-default); } .tally dt, .tally dd { margin: 0; } .tally dd { font-weight: 700; }
+.dcv { display: block; width: 100%; height: auto; border-radius: var(--sys-radius-field); }
+
+.cam[open] { display: flex; flex-direction: column; }
+.cam .who { padding: max(.75rem, env(safe-area-inset-top)) .875rem .75rem; }
+.camstage { position: relative; flex: 1 1 auto; min-height: 12rem; background: #000; }
+#vid, #guide { position: absolute; inset: 0; width: 100%; height: 100%; } #vid { object-fit: contain; } #guide { pointer-events: none; }
+.camctl { display: grid; gap: .625rem; padding: .75rem .875rem max(1.25rem, env(safe-area-inset-bottom)); }
+#camMsg { font: var(--sys-text-title); min-height: 1.75rem; } #camRes { font: var(--sys-text-small); min-height: 1.25rem; }
+.camrow { display: flex; flex-wrap: wrap; gap: .5rem; } .camrow og-checkbox { flex: 1 1 auto; }
+#camBana { flex: 1 1 7rem; min-height: var(--sys-size-control-lg); padding: 0 1rem; border: var(--sys-border-control) solid var(--sys-color-border-default); border-radius: 1.875rem; background: transparent; color: inherit; font: var(--sys-text-label); text-align: center; text-align-last: center; appearance: none; -webkit-appearance: none; }
+#camBana option { color: #000; background: #fff; }
+.cam { overflow-y: auto; }
