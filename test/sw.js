@@ -1,6 +1,6 @@
 // Testversionens service worker. Rör bara sina egna sparade filer, inte den vanliga appens.
 const PREFIX = 'skytteappen-test-';
-const CACHE = PREFIX + 'v1';
+const CACHE = PREFIX + 'v2';
 const FILES = ['./', './index.html', './app.css', './app.js', './scorer.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png',
   './og/og-design.css', './og/og-design.js', './og/fonts/familjen-grotesk-latin-wght-normal.woff2', './og/fonts/familjen-grotesk-latin-ext-wght-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

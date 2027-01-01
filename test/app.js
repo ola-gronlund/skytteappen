@@ -58,7 +58,8 @@
   const expected = () => TYPES[curTyp()].shots;
   const nameOf = (l, b) => (pass.names[l] || {})[b] || '';
 
-  for (let i = 1; i <= 8; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Bana ' + i; $('bana').appendChild(o); $('camBana').appendChild(o.cloneNode(true)); }
+  for (let i = 1; i <= 8; i++) { const o = document.createElement('option'); o.value = i; o.textContent = 'Bana ' + i; $('bana').appendChild(o); }
+  const lower = s => s[0].toLowerCase() + s.slice(1);
 
   function fmtDate(t){ return new Date(t).toLocaleDateString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short' }) + ', startat ' + new Date(t).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }); }
 
@@ -69,14 +70,13 @@
 
   // ---------- Vyer och dialoger ----------
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-  function setView(v){
-    const res = v === 'result', was = !$('result').classList.contains('hidden');
-    $('home').classList.toggle('hidden', res); $('homeBar').classList.toggle('hidden', res);
-    $('result').classList.toggle('hidden', !res); $('resBar').classList.toggle('hidden', !res);
-    // Kaliberfältet behövs i båda vyerna och följer med
-    (res ? $('calResult') : $('calHome')).appendChild($('calField'));
-    if (res !== was) { window.scrollTo(0, 0); if (res) $('resName').focus({ preventScroll: true }); }
+  const smooth = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  // Resultatet visas i kortet under serien, som i den vanliga appen
+  function showResult(){
+    $('result').classList.remove('hidden'); $('vidBtn').removeAttribute('rank');
+    $('result').scrollIntoView({ behavior: smooth(), block: 'start' }); $('where').focus({ preventScroll: true });
   }
+  function toTop(){ window.scrollTo({ top: 0, behavior: smooth() }); ($('vidRow').classList.contains('hidden') ? $('serieTitle') : $('vidBtn')).focus({ preventScroll: true }); }
   function note(type, heading, text){ const m = el('og-message', text || ''); m.setAttribute('type', type); if (heading) m.setAttribute('heading', heading); return m; }
   let flash = null;
   // Fråga i en dialog i stället för "tryck igen inom tre sekunder"
@@ -87,73 +87,79 @@
       d.onclose = () => res(yes); d.showModal(); $('askNo').focus();
     });
   }
-  function serieDialog(title, ok, typ, check, done){
-    const d = $('serieDlg'); $('serieDlgT').textContent = title; $('serieOk').textContent = ok; $('typ').value = typ;
-    const upd = () => { const r = check ? check($('typ').value) : { ok: true, text: '' }; $('serieOk').disabled = !r.ok; $('bytNote').textContent = r.text; };
-    $('typ').onchange = upd; upd();
-    $('serieNo').onclick = () => d.close(); $('serieOk').onclick = () => { d.close(); done($('typ').value); };
-    d.showModal();
-  }
 
   function renderSerie(){
-    $('passLine').textContent = fmtDate(pass.start);
-    [1, 2].forEach(l => { const ss = pass.lag[l]; $('lag' + l).setAttribute('aria-label', 'Skjutlag ' + l + (ss.length ? ', serie ' + ss.length : ', ingen serie')); $('lag' + l).setAttribute('aria-pressed', l === lag); });
+    $('passLine').textContent = 'Träningspass, ' + fmtDate(pass.start);
+    [1, 2].forEach(l => { const ss = pass.lag[l]; $('lag' + l + 's').textContent = ss.length ? 'serie ' + ss.length : 'ingen serie'; $('lag' + l).setAttribute('aria-pressed', l === lag); });
     const s = cur(), ss = series(), old = isOld();
-    ['scanSec', 'bytTyp', 'taBort'].forEach(i => $(i).classList.toggle('hidden', !s));
-    $('nySerieBtn').classList.toggle('hidden', !s || old);
+    ['scanFields', 'scanBtns', 'vidRow', 'oldBtns'].forEach(i => $(i).classList.toggle('hidden', !s));
     $('delserie').classList.toggle('hidden', !s || s.typ !== 'p15');
-    if (!s) { $('serieTitle').textContent = 'Skjutlag ' + lag; $('progText').textContent = 'Ingen serie startad'; }
+    $('prog').innerHTML = ''; $('laneCells').innerHTML = '';
+    if (!s) { $('serieTitle').textContent = 'Ingen serie startad'; $('progText').textContent = 'Starta skjutlagets första serie med knappen nedan.'; }
     else {
-      let n = 0; for (let b = 1; b <= 8; b++) if (s.typ === 'p15' ? partDone(s, b, del) : laneDone(s, b)) n++;
-      $('serieTitle').textContent = 'Serie ' + s.nr;
-      $('progText').textContent = (s.typ === 'p5' ? '' : TYPES[s.typ].label + ', ') + (s.typ === 'p15' ? 'del ' + (del + 1) + ', ' : '') + n + ' av 8 banor skannade';
+      $('serieTitle').textContent = 'Serie ' + s.nr + ', ' + lower(TYPES[s.typ].label);
+      let n = 0;
+      for (let b = 1; b <= 8; b++) { const ok = s.typ === 'p15' ? partDone(s, b, del) : laneDone(s, b); if (ok) n++; $('prog').appendChild(el('span', null, ok ? 'on' : '')); }
+      const nb = nextLane(s);
+      $('progText').textContent = (s.typ === 'p15' ? 'Del ' + (del + 1) + ': ' : '') + n + ' av 8 banor skannade, ' + (nb ? 'nästa är bana ' + nb : 'klar');
       document.querySelectorAll('#delserie og-button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === del));
+      // Banornas resultat i vald serie
+      for (let b = 1; b <= 8; b++) {
+        const sm = laneSummary(s, b), o = ringOf(s, sm), c = el('button', null, 'lc'); c.type = 'button';
+        const r = el('og-series-ring'); r.setAttribute('type', o.type); r.setAttribute('result', o.result); r.setAttribute('value', o.value);
+        const num = el('span', 'B' + b); num.setAttribute('aria-hidden', 'true');
+        c.append(el('span', 'Bana ' + b + ':', 'og-visually-hidden'), r, num);
+        c.onclick = () => { if (sm) { back0 = c; lastLane = b; showSerie(b, s); } else { $('bana').value = b; $('bana').focus(); } };
+        $('laneCells').appendChild(c);
+      }
     }
-    $('tabs').classList.toggle('hidden', ss.length < 2);
-    $('tabs').innerHTML = '';
+    $('nyField').setAttribute('label', 'Serietyp för serie ' + (ss.length + 1));
+    if (latest()) $('typ').value = latest().typ;
+    // Serieväljare
+    $('tabsWrap').classList.toggle('hidden', ss.length < 2); $('tabs').innerHTML = '';
     ss.forEach(x => {
       const b = el('og-option', x.nr); b.setAttribute('size', 'md');
-      b.setAttribute('aria-pressed', x === s); b.setAttribute('aria-label', 'Serie ' + x.nr + ', ' + TYPES[x.typ].label + (x === latest() ? ', pågående' : ''));
-      b.onclick = () => { selNr[lag] = x === latest() ? null : x.nr; del = 0; gotoNext(); renderSerie(); renderList(); $('tabs').children[x.nr - 1].focus(); };
+      b.setAttribute('aria-pressed', x === s); b.setAttribute('aria-label', 'Serie ' + x.nr + ', ' + lower(TYPES[x.typ].label) + (x === latest() ? ', pågående' : ''));
+      b.onclick = () => { selNr[lag] = x === latest() ? null : x.nr; del = 0; closeResult(); gotoNext(); hidePanels(); renderSerie(); $('tabs').children[x.nr - 1].focus(); };
       $('tabs').appendChild(b);
     });
-    $('notes').innerHTML = '';
-    if (flash) { $('notes').appendChild(note(...flash)); flash = null; }
-    if (old) $('notes').appendChild(note('warning', `Du är i serie ${s.nr}, inte den pågående serien ${latest().nr}`, 'En ny skanning här ersätter den sparade tavlan för banan.'));
-    renderMain();
+    $('eyebrow').textContent = old ? 'Tidigare serie' : 'Pågående serie';
+    $('oldWarn').classList.toggle('hidden', !old); $('oldWarn').innerHTML = '';
+    if (old) $('oldWarn').appendChild(note('warning', `Du är i serie ${s.nr}, inte den pågående serien ${latest().nr}`, 'En ny skanning här ersätter den sparade tavlan för banan.'));
+    $('serieBtns').classList.toggle('hidden', old || !$('nySerie').classList.contains('hidden'));
+    $('nySerieBtn').textContent = ss.length ? 'Ny serie' : 'Starta serie 1';
+    $('nySerieBtn').toggleAttribute('rank', false); if (!ss.length) $('nySerieBtn').setAttribute('rank', 'primary');
+    $('backBtnRow').classList.toggle('hidden', !old);
+    if (old) $('tillbaka').textContent = 'Tillbaka till pågående serie ' + latest().nr;
+    $('notes').innerHTML = ''; if (flash) { $('notes').appendChild(note(...flash)); flash = null; }
   }
-  // Den orange knappen: alltid det man ska göra härnäst
-  function renderMain(){
-    const s = cur(), b = $('mainBtn');
-    if (!s) { b.textContent = 'Starta serie 1'; b.onclick = newSerie; }
-    else if (isOld()) { b.textContent = 'Tillbaka till serie ' + latest().nr; b.onclick = () => { selNr[lag] = null; del = 0; gotoNext(); renderSerie(); renderList(); }; }
-    else if (nextLane(s) || (s.typ === 'p15' && [0, 1, 2].some(d => { for (let k = 1; k <= 8; k++) if (!partDone(s, k, d)) return true; }))) { b.textContent = 'Skanna bana ' + $('bana').value; b.onclick = () => openCam(); }
-    else { b.textContent = 'Starta serie ' + (ss => ss.length + 1)(series()); b.onclick = newSerie; }
-  }
-  $('bana').onchange = renderMain;
   function gotoNext(){ const s = cur(); if (!s) return; const nb = nextLane(s); if (nb) $('bana').value = nb; }
 
-  function setLag(n){ lag = n; del = 0; const s = cur(); if (s && s.typ === 'p15') { while (del < 2 && !nextLane(s)) del++; } gotoNext(); renderSerie(); renderList(); }
+  function setLag(n){ lag = n; del = 0; closeResult(); hidePanels(); const s = cur(); if (s && s.typ === 'p15') { while (del < 2 && !nextLane(s)) del++; } gotoNext(); renderSerie(); renderList(); }
   $('lag1').onclick = () => setLag(1); $('lag2').onclick = () => setLag(2);
-  document.querySelectorAll('#delserie og-button').forEach(b => b.onclick = () => { del = +b.dataset.s; gotoNext(); renderSerie(); });
-  function newSerie(){
-    serieDialog('Starta serie ' + (series().length + 1), 'Starta', latest() ? latest().typ : 'p5', null, typ => {
-      series().push({ nr: series().length + 1, typ, start: Date.now(), lanes: {} });
-      selNr[lag] = null; savePass(); del = 0; $('bana').value = 1; renderSerie(); renderList();
-    });
+  document.querySelectorAll('#delserie og-button').forEach(b => b.onclick = () => { del = +b.dataset.s; closeResult(); gotoNext(); renderSerie(); });
+  function hidePanels(){ $('nySerie').classList.add('hidden'); $('bytPanel').classList.add('hidden'); $('serieBtns').classList.toggle('hidden', !!isOld()); }
+  $('nySerieBtn').onclick = () => { $('bytPanel').classList.add('hidden'); $('nySerie').classList.remove('hidden'); $('serieBtns').classList.add('hidden'); $('typ').focus(); };
+  $('nyAvbryt').onclick = () => { hidePanels(); $('nySerieBtn').focus(); };
+  $('nyStart').onclick = () => {
+    series().push({ nr: series().length + 1, typ: $('typ').value, start: Date.now(), lanes: {} });
+    selNr[lag] = null; savePass(); del = 0; closeResult(); hidePanels(); $('bana').value = 1; renderSerie(); renderList(); toTop();
+  };
+  $('tillbaka').onclick = () => { selNr[lag] = null; del = 0; closeResult(); gotoNext(); hidePanels(); renderSerie(); toTop(); };
+  $('bytTyp').onclick = () => { const s = cur(); if (!s) return; hidePanels(); $('bytSel').value = s.typ; $('bytPanel').classList.remove('hidden'); bytCheck(); $('bytSel').focus(); };
+  function bytCheck(){
+    const s = cur(), to = $('bytSel').value, has = Object.keys(s.lanes).length > 0;
+    const ok = !has || (s.typ !== 'p15' && to !== 'p15') || to === s.typ;
+    $('bytOk').disabled = !ok || to === s.typ;
+    $('bytNote').textContent = !ok ? 'En 15-skottsserie sparas på ett annat sätt. Ta bort serien och starta en ny i stället.' : to === s.typ ? 'Välj en annan typ än den serien har nu.' : has ? 'Sparade tavlor räknas om enligt den nya typen.' : '';
   }
-  $('nySerieBtn').onclick = newSerie;
-  $('bytTyp').onclick = () => {
-    const s = cur(); if (!s) return;
-    const has = Object.keys(s.lanes).length > 0;
-    serieDialog('Byt typ för serie ' + s.nr, 'Byt', s.typ, to => {
-      const ok = !has || (s.typ !== 'p15' && to !== 'p15') || to === s.typ;
-      return { ok: ok && to !== s.typ, text: !ok ? 'En 15-skottsserie sparas på ett annat sätt. Ta bort serien och starta en ny i stället.' : to === s.typ ? 'Serien har redan den här typen.' : has ? 'Sparade tavlor räknas om enligt den nya typen.' : '' };
-    }, to => {
-      s.typ = to;
-      Object.values(s.lanes).forEach(r => { if (r && r.hits) { const sc = recScores(r, to); r.expected = TYPES[to].shots; r.inside = sc.filter(x => x.hit).length; r.total = sc.reduce((a, x) => a + (x.score || 0), 0); } });
-      savePass(); renderSerie(); renderList();
-    });
+  $('bytSel').onchange = bytCheck;
+  $('bytAvbryt').onclick = () => { hidePanels(); $('bytTyp').focus(); };
+  $('bytOk').onclick = () => {
+    const s = cur(), to = $('bytSel').value;
+    s.typ = to;
+    Object.values(s.lanes).forEach(r => { if (r && r.hits) { const sc = recScores(r, to); r.expected = TYPES[to].shots; r.inside = sc.filter(x => x.hit).length; r.total = sc.reduce((a, x) => a + (x.score || 0), 0); } });
+    savePass(); hidePanels(); renderSerie(); renderList(); $('bytTyp').focus();
   };
   $('taBort').onclick = async () => {
     const s = cur(); if (!s) return;
@@ -162,17 +168,17 @@
     const ss = series(), i = ss.indexOf(s);
     if (i >= 0) ss.splice(i, 1);
     ss.forEach((x, k) => x.nr = k + 1);
-    selNr[lag] = null; del = 0; savePass(); gotoNext(); renderSerie(); renderList();
+    selNr[lag] = null; del = 0; savePass(); closeResult(); hidePanels(); gotoNext(); renderSerie(); renderList(); toTop();
   };
   $('nyttPass').onclick = async () => {
     if (!await ask('Avsluta passet?', 'Båda skjutlagens resultat flyttas till arkivet och ett nytt, tomt pass börjar.', 'Avsluta')) return;
     if (!DEMO) try { const old = JSON.parse(localStorage.getItem(AKEY) || '[]'); old.push(pass); localStorage.setItem(AKEY, JSON.stringify(old)); } catch(e){}
-    pass = newPass(); savePass(); setLag(1);
+    pass = newPass(); savePass(); setLag(1); toTop();
   };
   $('kaliber').onchange = () => { renderScore(); draw(); };
 
-  function closeResult(){ resetZoom(); undoStack = []; $('undo').disabled = true; setAdd(false); recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; msgKey = ''; setView('home'); }
-  $('cancel').onclick = () => { fromVideo = false; closeResult(); renderSerie(); $('mainBtn').focus(); };
+  function closeResult(){ resetZoom(); undoStack = []; $('undo').disabled = true; setAdd(false); recCal = null; img = null; disc = null; hits = []; prev = []; sel = -1; editing = null; msgKey = ''; $('result').classList.add('hidden'); $('vidBtn').setAttribute('rank', 'primary'); }
+  $('cancel').onclick = () => { fromVideo = false; closeResult(); renderSerie(); toTop(); };
 
   // Tidigare delseriers hål i en 15-skottsserie (lagas inte mellan delarna), i mm från mitten
   function prevMm(s, b, upto){
@@ -194,7 +200,7 @@
     const s = Math.min(1, 4000 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    img = c; editing = null; setView('result');
+    img = c; editing = null; showResult();
     analyze();
   }
   function analyze(){
@@ -243,7 +249,7 @@
       view = { x0, y0, size, base };
       zoom.cx = x0 + size / 2; zoom.cy = y0 + size / 2;
     } else view = { x0: base.x0, y0: base.y0, size: base.size, base };
-    $('zoomBtn').textContent = zoom.z > 1 ? 'Visa hela' : 'Förstora';
+    $('zoomBtn').textContent = zoom.z > 1 ? 'Visa hela bilden' : 'Förstora bilden';
     cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
     const k = cv.width / view.size, ctx = cv.getContext('2d');
     ctx.fillStyle = '#E4E1D6'; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -309,24 +315,22 @@
     if (s.typ === 'c30') return { text: r.inside + '/' + r.expected, hitsIn: r.inside, of: r.expected, gold: r.inside === 6 && r.expected === 6, group: groupMm(recMm(r)), cal: r.cal, c30: true };
     return { text: String(r.total), points: r.total, gold: r.total >= goldLimit(r.cal), group: groupMm(recMm(r)), cal: r.cal, c30: false };
   }
-  const lower = s => s[0].toLowerCase() + s.slice(1);
   const fmtMm = v => v == null ? '–' : Math.round(v) + ' mm';
 
   let msgKey = '';
   function renderScore(err){
     const s = editing ? editing.serie : cur(), d = editing ? editing.del : del, b = editing ? editing.bana : $('bana').value;
     if (!s) return;
-    $('resLane').textContent = b;
-    $('resName').textContent = nameOf(lag, b) || 'Bana ' + b;
-    $('resSerie').textContent = 'Serie ' + s.nr + ', ' + lower(TYPES[s.typ].label) + (s.typ === 'p15' ? ', del ' + (d + 1) : '');
+    $('where').textContent = ['Bana ' + b, nameOf(lag, b), 'serie ' + s.nr + (s.typ === 'p15' ? ', del ' + (d + 1) : '')].filter(Boolean).join(', ');
     if (!disc) return;
     const c = current(), exp = expected();
     const px = disc.r / 100, g = groupMm(hits.map(h => ({ x: h.x / px, y: h.y / px })));
     const nx = c.sc.filter(x => x.isX).length;
-    $('score').setAttribute('score', isC30() ? c.inside + '/' + exp : c.total);
-    $('score').setAttribute('details', [hits.length + ' skott', g == null ? '' : 'träffbild ' + fmtMm(g), nx ? nx + ' innertia' + (nx > 1 ? 'or' : '') : '', autoCal() ? calName(cal()) + (editing ? '' : ' (bedömd)') : ''].filter(Boolean).join(', '));
+    $('sum').textContent = isC30() ? c.inside + '/' + exp : c.total;
     const gold = isC30() ? (c.inside === 6 && exp === 6) : (s.typ === 'p5' && c.total >= goldLimit(cal()));
-    $('gold').classList.toggle('hidden', !gold);
+    $('chips').innerHTML = '';
+    [hits.length + ' skott', nx ? nx + (nx > 1 ? ' innertior' : ' innertia') : '', g == null ? '' : 'träffbild ' + fmtMm(g), autoCal() ? calName(cal()) + (editing ? '' : ', bedömd') : ''].filter(Boolean).forEach(t => $('chips').appendChild(el('li', t)));
+    if (gold) { const li = el('li'), lg = el('og-legend-item', 'Guldserie'); lg.setAttribute('type', 'gold'); li.appendChild(lg); $('chips').appendChild(li); }
     const msgs = [];
     if (err) msgs.push(['error', 'Hittade inte tavlan', err]);
     if (!editing && cover && cover.ring > 1 && !(isC30() && cover.mm >= S.C30_R + 5)) msgs.push(['info', `Bilden visar ring ${cover.ring}–10`, 'Har ett skott hamnat längre ut kommer det inte med. Lägg till det för hand.']);
@@ -334,6 +338,7 @@
     if (s.typ === 'p15' && d > 0 && !prev.length) msgs.push(['warning', `Del ${d} är inte sparad för den här banan`, 'Appen kan därför inte skilja gamla hål från nya.']);
     if (hits.length !== exp) msgs.push(['warning', hits.length < exp ? `Hittade ${hits.length} av ${exp} ${prev.length ? 'nya ' : ''}skott` : `Hittade ${hits.length} ${prev.length ? 'nya ' : ''}skott, väntade ${exp}`, hits.length < exp ? 'Lägg till det som saknas eller ta om bilden.' : 'Ta bort felaktiga träffar.']);
     if (c.unsure) msgs.push(['warning', `${c.unsure} skott sitter i samma hål`, 'De har streckad ring. Kontrollera att antalet stämmer.']);
+    if (!msgs.length) msgs.push(['success', '', 'Allt ser rimligt ut.']);
     // Rita bara om när något ändrats, annars läser skärmläsaren upp samma sak om och om igen
     const key = JSON.stringify(msgs);
     if (key !== msgKey) { msgKey = key; $('msg').innerHTML = ''; msgs.forEach(m => $('msg').appendChild(note(...m))); }
@@ -347,7 +352,7 @@
       box.appendChild(r); if (i === foc) r.focus();
     });
     $('del').disabled = sel < 0; $('moveHit').classList.toggle('hidden', sel < 0);
-    $('zoomBtn').textContent = zoom.z > 1 ? 'Visa hela' : 'Förstora';
+    $('zoomBtn').textContent = zoom.z > 1 ? 'Visa hela bilden' : 'Förstora bilden';
   }
 
   // ---------- Peka, lägg till, flytta ----------
@@ -477,36 +482,36 @@
         else if (s.typ === 'p15' && del < 2) { del++; $('bana').value = 1; }
       }
       renderSerie(); renderList();
-      $('mainBtn').focus({ preventScroll: true });
+      toTop();
       // Svep: efter sparad bana öppnas kameran igen för nästa bana
       if (fromVideo && !wasEditing && cur() && nextLane(cur())) openCam(); else fromVideo = false;
     }
   };
 
-  // ---------- Resultatlista: en rad per bana med de sex senaste serierna ----------
-  const LAST = 6, rows = [];
-  for (let b = 1; b <= 8; b++) { const r = el('og-lane-row'); r.addEventListener('click', () => showLane(b)); rows[b] = r; $('list').appendChild(r); }
+  // ---------- Resultatlista: en rad per bana, alla serier i passet ----------
+  const rows = [];
+  for (let b = 1; b <= 8; b++) { const r = el('og-lane-row'); r.setAttribute('layout', 'stacked'); r.addEventListener('click', () => { back0 = null; showLane(b); }); rows[b] = r; $('list').appendChild(r); }
   const ringOf = (s, x) => ({ nr: s.nr, type: s.typ === 'c30' ? 'c30' : 'precision', result: !x ? 'missing' : x.gold ? 'gold' : 'normal', value: x ? x.text.replace(/ \(.*\)/, '') : '' });
   function renderList(){
-    const ss = series(), shown = ss.slice(-LAST);
-    $('listInfo').classList.toggle('hidden', ss.length <= LAST);
-    if (ss.length > LAST) $('listInfo').textContent = `Visar serie ${shown[0].nr}–${ss.length}. Tryck på en bana för att se alla.`;
+    const ss = series();
+    $('listTitle').textContent = 'Skjutlag ' + lag; $('listCount').textContent = ss.length + (ss.length === 1 ? ' serie' : ' serier');
     for (let b = 1; b <= 8; b++) {
-      const sums = ss.map(s => laneSummary(s, b)), prec = sums.filter(x => x && !x.c30);
+      const sums = ss.map(s => laneSummary(s, b)), prec = sums.filter(x => x && !x.c30), c30s = sums.filter(x => x && x.c30);
       const cals = [...new Set(sums.filter(Boolean).map(x => calShort(x.cal)))];
-      rows[b].data = { lane: b, name: nameOf(lag, b), caliber: cals.join(', '), total: prec.length ? prec.reduce((a, x) => a + x.points, 0) : null, series: shown.map(s => ringOf(s, laneSummary(s, b))) };
+      const sub = [cals.join(', '), c30s.length ? 'C30 ' + c30s.reduce((a, x) => a + x.hitsIn, 0) + '/' + c30s.reduce((a, x) => a + x.of, 0) : ''].filter(Boolean).join(', ') || 'Inga resultat än';
+      rows[b].data = { lane: b, name: nameOf(lag, b), sub, golds: sums.filter(x => x && x.gold).length, total: prec.length ? prec.reduce((a, x) => a + x.points, 0) : null, series: ss.map(s => ringOf(s, laneSummary(s, b))) };
     }
   }
 
   // ---------- Detaljvyer ----------
-  let back = null, lastLane = 1;
+  let back = null, lastLane = 1, back0 = null; // back0: banans cell i seriekortet, om vyn öppnades därifrån
   function openDetail(sub, title, fill, onBack){
     $('dSub').textContent = sub; $('dTitle').textContent = title;
     $('dBody').innerHTML = ''; fill($('dBody')); back = onBack;
     if (!$('detail').open) $('detail').showModal();
     $('detail').scrollTop = 0; $('dTitle').focus();
   }
-  function closeDetail(){ $('detail').close(); rows[lastLane].focus(); }
+  function closeDetail(){ $('detail').close(); if (back0) $('laneCells').children[lastLane - 1].focus(); else rows[lastLane].focus(); }
   $('dBack').onclick = () => { if (back) back(); else closeDetail(); };
   $('detail').addEventListener('cancel', e => { e.preventDefault(); $('dBack').onclick(); });
   function dl(cls, items){ const d = el('dl', null, cls); items.forEach(([a, v]) => { const x = el('div'); x.append(el('dt', a), el('dd', v)); d.appendChild(x); }); return d; }
@@ -516,18 +521,20 @@
     openDetail('Skjutlag ' + lag + ', ' + fmtDate(pass.start), 'Bana ' + b, body => {
       const f = el('og-field'), inp = el('input'); f.setAttribute('label', 'Skyttens namn'); inp.id = 'nameIn'; inp.type = 'text'; inp.autocomplete = 'off'; inp.value = nameOf(lag, b);
       inp.oninput = () => { pass.names[lag] = pass.names[lag] || {}; pass.names[lag][b] = inp.value.trim(); savePass(); renderList(); };
-      f.appendChild(inp); body.appendChild(f);
+      f.appendChild(inp); const nc = el('div', null, 'card'); nc.appendChild(f); body.appendChild(nc);
       const ss = series(), sums = ss.map(s => laneSummary(s, b));
       const prec = sums.filter(x => x && !x.c30), groups = sums.filter(x => x && x.group != null);
-      body.appendChild(dl('stats', [['Poäng, precision', prec.length ? prec.reduce((a, x) => a + x.points, 0) : '–'], ['Guldserier', sums.filter(x => x && x.gold).length], ['Bästa träffbild', groups.length ? fmtMm(Math.min(...groups.map(x => x.group))) : '–']]));
-      const t = el('div');
+      const st = el('dl', null, 'stats');
+      [['Precision', prec.length ? prec.reduce((a, x) => a + x.points, 0) : '–', prec.length + (prec.length === 1 ? ' serie' : ' serier')], ['Guld', sums.filter(x => x && x.gold).length, 'serier'], ['Bästa träffbild', groups.length ? fmtMm(Math.min(...groups.map(x => x.group))) : '–', 'centrum till centrum']].forEach(([a, v, c]) => { const x = el('div'); x.append(el('dt', a), el('dd', v), el('dd', c)); st.appendChild(x); });
+      body.appendChild(st);
+      const t = el('div', null, 'card');
       if (!ss.length) t.textContent = 'Inga serier i passet än.';
       ss.slice().reverse().forEach(s => {
         const x = laneSummary(s, b), o = ringOf(s, x);
         const r = el('button', null, 'srow'); r.type = 'button';
-        const m = el('span'); m.append(el('b', TYPES[s.typ].label), x ? [calShort(x.cal), x.group != null ? 'träffbild ' + fmtMm(x.group) : ''].filter(Boolean).join(', ') : 'Inte skannad');
+        const m = el('span', TYPES[s.typ].label + (x ? ', ' + calShort(x.cal) : ''));
         const v = el('og-series-ring'); v.setAttribute('type', o.type); v.setAttribute('result', o.result); v.setAttribute('value', o.value);
-        r.append(el('strong', s.nr), m, v);
+        r.append(el('strong', s.nr), m, v, el('span', x ? fmtMm(x.group) : ''));
         if (x) r.onclick = () => showSerie(b, s); else r.disabled = true;
         t.appendChild(r);
       });
@@ -563,14 +570,14 @@
     const sc = recScores(rec, typ), c30 = TYPES[typ].c30;
     const total = c30 ? sc.filter(s => s.hit).length + '/' + rec.expected : sc.reduce((a, s) => a + s.score, 0);
     const gold = c30 ? (rec.inside === 6 && rec.expected === 6) : (typ === 'p5' && rec.total >= goldLimit(rec.cal));
-    card.appendChild(el('h2', title));
     const gmm = groupMm(recMm(rec)), c = parseFloat(rec.cal) || 5.6;
-    const sum = el('og-score-summary'); sum.setAttribute('score', total); sum.setAttribute('details', rec.hits.length + ' skott, ' + calName(rec.cal));
+    const head = el('div', null, 'total'), left = el('div', null, 'left'), shots = el('div', null, 'shots');
+    left.appendChild(el('h2', title));
+    if (gold) { const l = el('og-legend-item', 'Guldserie'); l.setAttribute('type', 'gold'); left.appendChild(l); }
     const order = c30 ? (s => s.hit ? 1 : 0) : (s => s.score + (s.isX ? .5 : 0));
-    sc.slice().sort((a, b) => order(b) - order(a)).forEach(s => { const r = el('og-shot-ring', shotLabelC(s, c30)); if (s.unsure) r.setAttribute('unsure', ''); sum.appendChild(r); });
-    card.appendChild(sum);
-    if (gold) { const p = el('p'), l = el('og-legend-item', 'Guldserie'); l.setAttribute('type', 'gold'); p.appendChild(l); card.appendChild(p); }
-    card.appendChild(el('p', gmm == null ? 'Träffbild: för få skott.' : `Träffbild ${Math.round(gmm)} mm från centrum till centrum mellan de två skott som ligger längst ifrån varandra.`));
+    sc.slice().sort((a, b) => order(b) - order(a)).forEach(s => { const r = el('og-shot-ring', shotLabelC(s, c30)); if (s.unsure) r.setAttribute('unsure', ''); shots.appendChild(r); });
+    left.appendChild(shots); head.append(left, el('p', total, 'sum')); card.appendChild(head);
+    card.appendChild(el('p', gmm == null ? 'Träffbild: för få skott.' : `Träffbild ${Math.round(gmm)} mm centrum till centrum (${Math.round(gmm + c)} mm ytterkant till ytterkant minus kalibern ${calName(rec.cal)}, ${String(c).replace('.', ',')} mm).`));
     if (!c30) card.appendChild(dl('tally', ['10x', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'Miss'].map(k => [k, sc.filter(s => shotLabelC(s, false) === k).length]).filter(([k, n]) => n || ['10x', '10', '9'].includes(k)).map(([k, n]) => [k, n + ' st'])));
     const cv = el('canvas', null, 'dcv'); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Tavlan med träffar och träffbild'); cv.hidden = true; card.appendChild(cv);
     drawThumb(cv, rec, typ);
@@ -582,23 +589,23 @@
     openDetail('Bana ' + b + (nameOf(lag, b) ? ', ' + nameOf(lag, b) : '') + ', skjutlag ' + lag, 'Serie ' + s.nr + ', ' + lower(TYPES[s.typ].label), body => {
       if (s.typ === 'p15') {
         const sum = laneSummary(s, b);
-        body.appendChild(dl('stats', [['Totalt', sum.text], ['Träffbild, alla skott', fmtMm(sum.group)]]));
+        const tc = el('div', null, 'card'); tc.append(el('h2', 'Totalt ' + sum.text), el('p', 'Träffbild för alla skott: ' + fmtMm(sum.group) + ' centrum till centrum.')); body.appendChild(tc);
         (r.series || []).forEach((p, i) => { if (p) body.appendChild(serieCard('Del ' + (i + 1), p, s.typ, () => editSaved(s, b, i))); });
       } else body.appendChild(serieCard('Resultat', r, s.typ, () => editSaved(s, b, 0)));
-    }, () => showLane(b));
+    }, back0 ? closeDetail : () => showLane(b));
   }
 
   function editSaved(s, b, d){
     const rec = s.typ === 'p15' ? s.lanes[b].series[d] : s.lanes[b];
     $('detail').close();
     imgGet(rec.imgKey).then(src => {
-      if (!src) { flash = ['error', 'Bilden finns inte kvar', 'Skanna tavlan igen.']; renderSerie(); window.scrollTo(0, 0); rows[b].focus({ preventScroll: true }); return; }
+      if (!src) { flash = ['error', 'Bilden finns inte kvar', 'Skanna tavlan igen.']; renderSerie(); toTop(); return; }
       const im = new Image();
       im.onload = () => {
         const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
         img = c; resetZoom(); editing = { serie: s, bana: b, del: d, typ: s.typ }; recCal = parseFloat(rec.cal) || null;
         disc = Object.assign({}, rec.disc); hits = rec.hits.map(h => h.adj ? { x: h.x, y: h.y, adj: h.adj } : { x: h.x, y: h.y }); sel = -1;
-        loadPrev(); setView('result'); draw(); renderScore();
+        loadPrev(); showResult(); draw(); renderScore();
       };
       im.src = src;
     });
@@ -610,10 +617,7 @@
   let stream = null, timer = null, history = [], capturing = false, fromVideo = false;
   const small = document.createElement('canvas');
   function camMsg(t){ if ($('camMsg').textContent !== t) $('camMsg').textContent = t; }
-  function camHead(){
-    const b = $('bana').value, s = cur(); $('camBana').value = b; $('camLane').textContent = b; $('camName').textContent = nameOf(lag, b) || 'Bana ' + b;
-    $('camSerie').textContent = 'Serie ' + s.nr + ', ' + lower(TYPES[s.typ].label) + (s.typ === 'p15' ? ', del ' + (del + 1) : '');
-  }
+  function camHead(){ const b = $('bana').value, s = cur(); $('camLane').textContent = ['Bana ' + b, nameOf(lag, b), 'serie ' + s.nr + (s.typ === 'p15' ? ', del ' + (del + 1) : '')].filter(Boolean).join(', '); }
   async function openCam(){
     if (!cur()) return;
     camHead(); $('camRes').textContent = ''; camMsg('Startar kameran'); history = []; capturing = false;
@@ -624,7 +628,7 @@
       const v = $('vid'); v.srcObject = stream; await v.play();
       timer = setInterval(tick, 300);
     } catch(e) {
-      closeCam(); fromVideo = false; flash = ['error', 'Kameran kunde inte startas', 'Tillåt kameran för sidan i telefonens inställningar, eller tryck på Fotografera längre ner.']; renderSerie(); $('mainBtn').focus({ preventScroll: true });
+      closeCam(); fromVideo = false; flash = ['error', 'Kameran kunde inte startas', 'Tillåt kameran för sidan i telefonens inställningar, eller tryck på Fotografera längre ner.']; renderSerie(); toTop();
     }
   }
   function closeCam(){
@@ -699,13 +703,13 @@
     const c = frames[0].c, s = Math.min(1, 4000 / Math.max(c.width, c.height));
     const out = document.createElement('canvas'); out.width = Math.round(c.width * s); out.height = Math.round(c.height * s);
     out.getContext('2d').drawImage(c, 0, 0, out.width, out.height);
-    img = out; editing = null; setView('result');
+    img = out; editing = null; showResult();
     analyze();
   }
-  const stopCam = () => { fromVideo = false; closeCam(); renderMain(); $('mainBtn').focus({ preventScroll: true }); };
+  $('vidBtn').onclick = openCam;
+  const stopCam = () => { fromVideo = false; closeCam(); $('vidBtn').focus({ preventScroll: true }); };
   $('camClose').onclick = stopCam;
   $('camView').addEventListener('cancel', e => { e.preventDefault(); stopCam(); });
-  $('camBana').onchange = () => { $('bana').value = $('camBana').value; history = []; camHead(); };
   $('camShot').onclick = () => capture();
 
   // ---------- Exempel: öppna sidan med ?exempel för att se ett ifyllt pass. Inget sparas. ----------

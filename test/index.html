@@ -18,76 +18,70 @@
 </head>
 <body>
 <main>
-<div id="home">
-  <header class="head">
-    <div><h1 id="serieTitle">Ingen serie</h1><p id="progText"></p></div>
-    <div class="teams" role="group" aria-label="Skjutlag"><span aria-hidden="true">Skjutlag</span><og-option id="lag1" aria-label="Skjutlag 1">1</og-option><og-option id="lag2" aria-label="Skjutlag 2">2</og-option></div>
-  </header>
+  <p class="sub" id="passLine"></p>
+  <h1>Skanna tavla</h1>
+  <div class="two" role="group" aria-label="Skjutlag"><og-button id="lag1" full>Skjutlag 1<small id="lag1s"></small></og-button><og-button id="lag2" full>Skjutlag 2<small id="lag2s"></small></og-button></div>
   <div id="notes" class="notes"></div>
-  <div class="parts hidden" role="group" aria-label="Del av 15-skottsserien" id="delserie"><og-button data-s="0">Del 1</og-button><og-button data-s="1">Del 2</og-button><og-button data-s="2">Del 3</og-button></div>
-  <p id="listInfo" class="hidden"></p>
-  <div id="list"></div>
-  <div class="legend"><og-legend-item type="gold">Guldserie</og-legend-item><og-legend-item type="c30">Snabbserie C30</og-legend-item></div>
 
-  <section id="scanSec" aria-labelledby="h-skanna">
-    <h2 id="h-skanna">Skanna</h2>
-    <div class="grid2"><og-field label="Bana"><select id="bana"></select></og-field>
-    <div id="calHome"><og-field label="Kaliber" id="calField"><select id="kaliber"><option value="auto">Automatisk</option><option value="5.6">.22</option><option value="7.8">.32</option><option value="9.0">9 mm</option><option value="9.1">.38 / .357</option><option value="10.9">.44</option><option value="11.5">.45</option></select></og-field></div></div>
-    <div class="grid2"><og-button id="camPick" full>Fotografera</og-button><og-button id="filePick" full>Välj bild</og-button></div>
+  <section class="card serie" aria-labelledby="serieTitle">
+    <div id="tabsWrap" class="hidden"><p class="sub" id="tabsLabel">Välj serie</p><div id="tabs" class="tabs" role="group" aria-labelledby="tabsLabel"></div></div>
+    <div><p class="sub" id="eyebrow">Pågående serie</p><h2 id="serieTitle" class="stitle" tabindex="-1"></h2></div>
+    <div><div class="prog" id="prog" aria-hidden="true"></div><p id="progText" class="sub"></p></div>
+    <div id="laneCells" class="lanecells" role="group" aria-label="Banornas resultat i serien"></div>
+    <div id="oldWarn" class="hidden"></div>
+    <div class="three hidden" role="group" aria-label="Del av 15-skottsserien" id="delserie"><og-button data-s="0" full>Del 1</og-button><og-button data-s="1" full>Del 2</og-button><og-button data-s="2" full>Del 3</og-button></div>
+    <div class="two" id="scanFields">
+      <og-field label="Bana"><select id="bana"></select></og-field>
+      <og-field label="Kaliber"><select id="kaliber"><option value="auto">Automatisk</option><option value="5.6">.22</option><option value="7.8">.32</option><option value="9.0">9 mm</option><option value="9.1">.38 / .357</option><option value="10.9">.44</option><option value="11.5">.45</option></select></og-field>
+    </div>
+    <div id="vidRow"><og-button id="vidBtn" rank="primary" size="lg" full><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg> Skanna med video</og-button></div>
+    <div class="two" id="scanBtns"><og-button id="camPick" full>Fotografera</og-button><og-button id="filePick" full>Välj bild</og-button></div>
     <input id="cam" class="hidden" type="file" accept="image/*" capture="environment" aria-label="Fotografera">
     <input id="pick" class="hidden" type="file" accept="image/*" aria-label="Välj bild">
+    <div id="serieBtns"><og-button id="nySerieBtn" full>Ny serie</og-button></div>
+    <div id="nySerie" class="panel hidden"><og-field id="nyField" label="Serietyp"><select id="typ"><option value="p5">Precision, 5 skott</option><option value="c30">Snabbserie C30, 6 skott</option><option value="p15">15-skottsserie, 3 × 5 skott</option></select></og-field><div class="two"><og-button id="nyAvbryt" full>Avbryt</og-button><og-button id="nyStart" aria-pressed="true" full>Starta serie</og-button></div></div>
+    <div class="two" id="oldBtns"><og-button id="bytTyp" full>Byt serietyp</og-button><og-button id="taBort" full>Ta bort serien</og-button></div>
+    <div id="bytPanel" class="panel hidden"><og-field label="Ny serietyp"><select id="bytSel"><option value="p5">Precision, 5 skott</option><option value="c30">Snabbserie C30, 6 skott</option><option value="p15">15-skottsserie, 3 × 5 skott</option></select></og-field><p class="sub" id="bytNote" role="status"></p><div class="two"><og-button id="bytAvbryt" full>Avbryt</og-button><og-button id="bytOk" full>Byt</og-button></div></div>
+    <div class="hidden" id="backBtnRow"><og-button id="tillbaka" size="lg" full></og-button></div>
   </section>
 
-  <section aria-labelledby="h-serier">
-    <h2 id="h-serier">Serier</h2>
-    <div id="tabs" class="tabs" role="group" aria-label="Visa serie"></div>
-    <div class="grid2"><og-button id="nySerieBtn" full>Ny serie</og-button><og-button id="bytTyp" full>Byt serietyp</og-button><og-button id="taBort" full>Ta bort serien</og-button></div>
+  <section id="result" class="card hidden" aria-labelledby="where">
+    <div class="total"><div><h2 id="where" class="sub" tabindex="-1"></h2><p class="n" id="sum"></p></div><ul class="chips" id="chips" aria-label="Om serien"></ul></div>
+    <div id="msg" class="notes"></div>
+    <div id="stage"><canvas id="cv" role="img" aria-label="Tavlan med markerade träffar"></canvas>
+      <button class="peek" id="peek" type="button" aria-label="Håll inne för att se bilden utan markeringar"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg></button>
+      <div id="spin" role="status"></div></div>
+    <p class="sub">Tryck på en träff för att markera den och dra den för att flytta. Saknas ett skott, tryck på Lägg till och sedan på hålet. Den streckade linjen visar träffbilden. Nyp eller dubbeltryck för att förstora.</p>
+    <div class="three"><og-button id="add" aria-pressed="false" full>Lägg till</og-button><og-button id="del" disabled full>Ta bort</og-button><og-button id="undo" disabled full>Ångra</og-button></div>
+    <div id="addHelp" class="hidden"><og-button id="addMid" full>Lägg till i mitten</og-button></div>
+    <div class="shots" id="shots" role="group" aria-label="Skott. Välj ett för att markera det på tavlan."></div>
+    <div id="moveHit" class="hidden" role="group" aria-label="Flytta vald träff 1 mm"><p class="sub">Flytta vald träff</p><div class="nudge"><og-button data-m="l" full>Vänster</og-button><og-button data-m="u" full>Upp</og-button><og-button data-m="d" full>Ner</og-button><og-button data-m="r" full>Höger</og-button></div></div>
+    <details><summary>Ringarna stämmer inte? Justera tavlan</summary>
+      <div class="two"><og-button id="rings" full>Dölj ringar</og-button><og-button id="redo" full>Analysera om</og-button></div>
+      <div class="three"><og-button data-n="u" full>Upp</og-button><og-button data-n="big" full>Större</og-button><og-button data-n="small" full>Mindre</og-button><og-button data-n="l" full>Vänster</og-button><og-button data-n="d" full>Ner</og-button><og-button data-n="r" full>Höger</og-button></div>
+      <og-button id="zoomBtn" full>Förstora bilden</og-button>
+    </details>
+    <div class="two"><og-button id="cancel" size="lg" full>Avbryt</og-button><og-button id="save" rank="primary" size="lg" full>Spara</og-button></div>
   </section>
 
-  <section aria-labelledby="h-pass">
-    <h2 id="h-pass">Träningspass</h2>
-    <p id="passLine"></p>
-    <og-button id="nyttPass">Avsluta passet</og-button>
-    <p class="muted">Det här är en testversion. Resultaten sparas för sig och syns inte i den vanliga appen.</p>
+  <section class="card" aria-labelledby="listTitle">
+    <div class="lhead"><h2 id="listTitle"></h2><span class="sub" id="listCount"></span></div>
+    <div class="legend"><og-legend-item type="gold">Guldserie</og-legend-item><og-legend-item type="c30">Snabbserie C30</og-legend-item></div>
+    <div id="list"></div>
+    <p class="sub">Tryck på en bana för att se alla serier, träffbild och namn.</p>
   </section>
-</div>
 
-<div id="result" class="hidden">
-  <header class="who"><og-lane-marker id="resLane">1</og-lane-marker><div><h1 id="resName" tabindex="-1">Bana 1</h1><p id="resSerie"></p></div></header>
-  <og-score-summary id="score"><div id="shots" class="shots" role="group" aria-label="Skott. Välj ett för att markera det på tavlan."></div></og-score-summary>
-  <p id="gold" class="hidden"><og-legend-item type="gold">Guldserie</og-legend-item></p>
-  <div id="msg" class="notes"></div>
-  <div id="stage"><canvas id="cv" role="img" aria-label="Tavlan med markerade träffar"></canvas>
-    <button class="peek" id="peek" type="button" aria-label="Håll inne för att se bilden utan markeringar"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg></button>
-    <div id="spin" role="status"></div></div>
-  <div class="tools"><og-button id="add" aria-pressed="false">Lägg till</og-button><og-button id="del" disabled>Ta bort</og-button><og-button id="undo" disabled>Ångra</og-button><og-button id="zoomBtn" aria-pressed="false">Förstora</og-button></div>
-  <div id="addHelp" class="hidden"><p>Tryck på tavlan där skottet sitter.</p><og-button id="addMid">Lägg till i mitten</og-button></div>
-  <div id="moveHit" class="hidden" role="group" aria-label="Flytta vald träff 1 mm"><p>Flytta vald träff</p><div class="tools"><og-button data-m="l">Vänster</og-button><og-button data-m="u">Upp</og-button><og-button data-m="d">Ner</og-button><og-button data-m="r">Höger</og-button></div></div>
-  <div id="calResult"></div>
-  <details><summary>Ringarna stämmer inte? Justera tavlan</summary>
-    <div class="tools"><og-button id="rings">Dölj ringar</og-button><og-button id="redo">Analysera om</og-button></div>
-    <div class="tools"><og-button data-n="l">Vänster</og-button><og-button data-n="u">Upp</og-button><og-button data-n="d">Ner</og-button><og-button data-n="r">Höger</og-button><og-button data-n="big">Större</og-button><og-button data-n="small">Mindre</og-button></div>
-  </details>
-  <details><summary>Så rättar du träffar</summary><p>Tryck på en träff, eller på dess värde ovanför bilden, för att markera den. Dra den eller använd knapparna för att flytta. Nyp med två fingrar eller dubbeltryck för att förstora.</p></details>
-</div>
+  <og-button id="nyttPass" full>Avsluta passet och börja ett nytt</og-button>
+  <p class="sub">Det här är en testversion. Resultaten sparas för sig och syns inte i den vanliga appen.</p>
 </main>
 
-<div class="bar" id="homeBar"><og-button id="mainBtn" rank="primary" size="lg" full>Starta serie 1</og-button></div>
-<div class="bar two hidden" id="resBar"><og-button id="cancel" size="lg" full>Avbryt</og-button><og-button id="save" rank="primary" size="lg" full>Spara</og-button></div>
-
-<dialog id="camView" class="full cam" aria-label="Skanna med kameran">
-  <header class="who"><og-lane-marker id="camLane">1</og-lane-marker><div><p id="camName" class="title"></p><p id="camSerie"></p></div><og-icon-button id="camClose" icon="close" aria-label="Stäng kameran"></og-icon-button></header>
-  <div class="camstage"><video id="vid" playsinline muted autoplay></video><canvas id="guide" aria-hidden="true"></canvas></div>
-  <div class="camctl">
-    <p id="camMsg" role="status"></p><p id="camRes"></p>
-    <og-button id="camShot" rank="primary" size="xl" full>Ta bild nu</og-button>
-    <div class="camrow"><og-checkbox label="Ta bild automatiskt"><input type="checkbox" id="camAuto" checked></og-checkbox><select id="camBana" aria-label="Byt bana"></select></div>
-  </div>
+<dialog id="camView" class="full cam" data-theme="dark" aria-label="Skanna med video">
+  <video id="vid" playsinline muted autoplay></video><canvas id="guide" aria-hidden="true"></canvas>
+  <div class="camtop"><og-icon-button id="camClose" icon="close" aria-label="Stäng kameran"></og-icon-button><p id="camLane" class="pill"></p><p id="camRes" class="pill"></p></div>
+  <div class="cambottom"><p id="camMsg" role="status"></p><div class="camrow"><og-checkbox label="Ta bild automatiskt"><input type="checkbox" id="camAuto" checked></og-checkbox><button class="camshot" id="camShot" type="button" aria-label="Ta bild nu"><span></span></button></div></div>
 </dialog>
 
-<dialog id="detail" class="full" aria-labelledby="dTitle"><div class="inner"><og-button id="dBack">Tillbaka</og-button><h1 id="dTitle" tabindex="-1"></h1><p id="dSub"></p><div id="dBody"></div></div></dialog>
-
-<dialog id="serieDlg" class="sheet" aria-labelledby="serieDlgT"><h2 id="serieDlgT"></h2><og-field label="Serietyp"><select id="typ"><option value="p5">Precision, 5 skott</option><option value="c30">Snabbserie C30, 6 skott</option><option value="p15">15-skottsserie, 3 × 5 skott</option></select></og-field><p id="bytNote" role="status"></p><div class="grid2"><og-button id="serieNo" size="lg" full>Avbryt</og-button><og-button id="serieOk" rank="primary" size="lg" full>Starta</og-button></div></dialog>
+<dialog id="detail" class="full" aria-labelledby="dTitle"><div class="inner"><og-button id="dBack">Tillbaka</og-button><p id="dSub" class="sub"></p><h1 id="dTitle" tabindex="-1"></h1><div id="dBody"></div></div></dialog>
 
 <dialog id="askDlg" class="sheet" aria-labelledby="askT" aria-describedby="askB"><h2 id="askT"></h2><p id="askB"></p><div class="grid2"><og-button id="askNo" size="lg" full>Avbryt</og-button><og-button id="askOk" rank="primary" size="lg" full>Ta bort</og-button></div></dialog>
 

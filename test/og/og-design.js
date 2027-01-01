@@ -1,4 +1,4 @@
-/* og-design 0.1.0. Byggd fil, ändra i tokens/ och src/. */
+/* og-design 0.2.0. Byggd fil, ändra i tokens/ och src/. */
 (() => {
 // base.js
 // Gemensamt för alla komponenter
@@ -159,7 +159,8 @@ class OgLegendItem extends HTMLElement {
 define('og-legend-item', OgLegendItem);
 
 // lane-row.js
-// En bana med de senaste serierna. Hela raden är en knapp.
+// En bana med sina serier. Hela raden är en knapp.
+// layout="stacked": ringarna ligger på egen rad under namnet, upp till åtta per rad. Tar även sub (text under namnet) och golds (antal guldserier).
 // el.data = { lane: 1, name: 'Anna Lind', caliber: '.22', total: 228, series: [{ nr: 1, type: 'precision', result: 'gold', value: 46 }, …] }
 class OgLaneRow extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: 'open', delegatesFocus: true }); }
@@ -167,8 +168,8 @@ class OgLaneRow extends HTMLElement {
   get data() { return this._d; }
   connectedCallback() { if (this._d) this.draw(); }
   draw() {
-    const d = this._d, s = d.series || [], had = this.shadowRoot.activeElement;
-    const label = [`Bana ${d.lane}`, d.name || 'inget namn', d.caliber, d.total == null ? 'inget resultat' : `totalt ${d.total} poäng`].filter(Boolean).join(', ') + '.' + (s.length ? ' ' + s.map(x => `Serie ${x.nr}: ${ringText(x)}`).join('. ') + '.' : '');
+    const d = this._d, stacked = this.getAttribute('layout') === 'stacked', s = d.series || [], had = this.shadowRoot.activeElement;
+    const label = [`Bana ${d.lane}`, d.name || 'inget namn', stacked ? d.sub : d.caliber, d.golds ? `${d.golds} guldserie${d.golds > 1 ? 'r' : ''}` : '', d.total == null ? 'inget resultat' : `totalt ${d.total} poäng`].filter(Boolean).join(', ') + '.' + (s.length ? ' ' + s.map(x => `Serie ${x.nr}: ${ringText(x)}`).join('. ') + '.' : '');
     this.shadowRoot.innerHTML = `<style>${RESET}${FOCUS}
       :host{display:block;container-type:inline-size;border-top:var(--sys-border-line) solid var(--sys-color-border-default)}
       button{position:relative;display:grid;grid-template:"n who who" auto "n rings total" auto / 1.75rem minmax(0,16.875rem) minmax(3.4375rem,1fr);column-gap:.375rem;row-gap:.125rem;align-items:center;width:100%;min-height:4.5rem;padding:.25rem 0 .3125rem;border:0;background:transparent;color:var(--sys-color-text-primary);font:var(--sys-text-small);text-align:left;cursor:pointer;touch-action:manipulation}
@@ -185,7 +186,14 @@ class OgLaneRow extends HTMLElement {
       .total{grid-area:total;font:var(--sys-text-total);letter-spacing:var(--sys-tracking-total);text-align:right}
       @media(hover:hover){button:hover .name{text-decoration:underline;text-decoration-thickness:2px}}
       @container (max-width:20rem){button{grid-template:"n who total" auto "rings rings rings" auto / 1.75rem minmax(0,1fr) auto}.rings{justify-content:start}}
-    </style><button type="button"><span class="sr">${esc(label)}</span><span class="n" aria-hidden="true">${esc(d.lane)}</span><span class="who" aria-hidden="true"><span class="name${d.name ? '' : ' none'}">${esc(d.name || 'Inget namn')}</span><span class="cal">${esc(d.caliber)}</span></span><span class="rings" aria-hidden="true">${s.map(ringSvg).join('')}</span><span class="total" aria-hidden="true">${esc(d.total ?? '–')}</span></button>`;
+      :host([layout=stacked]) button{grid-template:"n who total" auto "rings rings rings" auto / auto minmax(0,1fr) auto;column-gap:.75rem;row-gap:.5rem;padding:.75rem 0}
+      :host([layout=stacked]) .n{align-self:center;display:grid;place-content:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--sys-color-bg-selected);color:var(--sys-color-text-on-selected);font:var(--sys-text-title)}
+      :host([layout=stacked]) .who{display:block;max-width:none}
+      :host([layout=stacked]) .rings{grid-template-columns:repeat(8,minmax(0,2.625rem));gap:.25rem;justify-content:space-between;min-height:0}
+      .sub{display:block;color:var(--sys-color-text-secondary)}
+      @container (max-width:17rem){:host([layout=stacked]) .rings{grid-template-columns:repeat(5,minmax(0,1fr))}}
+      @container (max-width:12rem){:host([layout=stacked]) button{grid-template:"n total" auto "who who" auto "rings rings" auto / auto 1fr}:host([layout=stacked]) .rings{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    </style><button type="button"><span class="sr">${esc(label)}</span><span class="n" aria-hidden="true">${esc(d.lane)}</span><span class="who" aria-hidden="true"><span class="name${d.name ? '' : ' none'}">${esc(d.name || 'Inget namn')}</span><span class="${stacked ? 'sub' : 'cal'}">${esc(stacked ? [d.sub, d.golds ? d.golds + ' guld' : ''].filter(Boolean).join(', ') : d.caliber)}</span></span>${s.length || !stacked ? `<span class="rings" aria-hidden="true">${s.map(ringSvg).join('')}</span>` : ''}<span class="total" aria-hidden="true">${esc(d.total ?? '–')}</span></button>`;
     if (had) this.shadowRoot.querySelector('button').focus();
   }
 }
